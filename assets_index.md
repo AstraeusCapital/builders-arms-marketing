@@ -1,6 +1,6 @@
 # Assets index
 
-Folder: `/home/claude/work/repo/builders-arms-marketing/assets`  |  128 files
+Folder: `/home/claude/builders-arms-marketing/assets`  |  138 files
 
 Contact sheets: `assets_index/sheet_XX.jpg`. Per-video frame strips: `assets_index/clips/<name>.jpg`.
 
@@ -106,6 +106,16 @@ Contact sheets: `assets_index/sheet_XX.jpg`. Per-video frame strips: `assets_ind
 | builders_arms_tadka_lamb_chops_v4_smooth.mp4 | video | 10.6 MB | 24.3s | 1080x1920 |
 | builders_arms_weekend_sorted.mp4 | video | 4.2 MB | 12.8s | 1080x1920 |
 | builders_arms_you_lot_went_mad_v2.mp4 | video | 16.9 MB | 26.2s | 1080x1920 |
+| crispy_chilli_wings_IMG_1296.mp4 | video | 9.5 MB | 12.8s | 1920x1080 |
+| crispy_chilli_wings_IMG_1297.mp4 | video | 1.8 MB | 2.2s | 1920x1080 |
+| crispy_chilli_wings_IMG_1298.mp4 | video | 9.3 MB | 11.1s | 1920x1080 |
+| crispy_chilli_wings_IMG_1299.mp4 | video | 12.3 MB | 15.3s | 1920x1080 |
+| crispy_chilli_wings_IMG_1300.mp4 | video | 3.1 MB | 6.5s | 1920x1080 |
+| crispy_chilli_wings_IMG_1301.mp4 | video | 1.3 MB | 1.9s | 1920x1080 |
+| crispy_chilli_wings_IMG_1302.mp4 | video | 26.5 MB | 25.7s | 1920x1080 |
+| crispy_chilli_wings_IMG_1303.mp4 | video | 3.2 MB | 5.9s | 1920x1080 |
+| crispy_chilli_wings_IMG_1304.mp4 | video | 2.0 MB | 5.0s | 1920x1080 |
+| crispy_chilli_wings_IMG_1305.mp4 | video | 2.9 MB | 5.1s | 1080x1920 |
 | curries_-_Copy.mp4 | video | 1.4 MB | 3.8s | 1280x720 |
 | grills_sizzle_-_Copy.mp4 | video | 1.2 MB | 2.6s | 1280x720 |
 | image.jpg | photo | 0.3 MB | | 2016x1512 |

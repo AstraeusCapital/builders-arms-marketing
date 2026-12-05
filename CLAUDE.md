@@ -100,6 +100,7 @@ This file is the handover from earlier work in Claude chat. Read it fully before
   - `IMG_0831.mp4` to `IMG_0837*.mp4`: Tadka Lamb Chops being cooked (wok, masala, coriander, sizzler)
   - `IMG_0912.mp4` to `IMG_0932.mp4`: Nov kitchen clips (flambé curry pan, wok sparks, cream pour, saag, biryani)
   - `jamesson_lambcurry_-_Copy.mp4`: Jameson bottle, then the pan flambés into a big flame (great opener)
+  - `crispy_chilli_wings_IMG_1296.mp4` to `IMG_1305.mp4`: **Crispy Chilli Wings** being made, in order. 1296 to 1297: garlic into the hot wok. **1298: big wok flame at around 6 to 8 s (best hook)**. 1299 to 1301: chilli sauce cooking. 1302: wings tossed in the sauce. 1303 to 1305: plated wings with spring onion (1303 overhead, 1304 at table level, 1305 overhead spin).
 - Finished videos and posters from chat are in `assets/` as `builders_arms_*.mp4/jpg`.
 
 ## Tools you need on the PC
