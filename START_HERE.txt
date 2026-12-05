@@ -1,0 +1,3 @@
+Open this repo in Claude Code (phone or PC) and say:
+"Read CLAUDE.md and look at assets_index so you know the footage."
+New photos or clips: upload them in the session and ask Claude to add them to assets/ and re-run tools/index_assets.py.
