@@ -113,14 +113,14 @@ def anim(f, name, i, start, dur=12, style='rise'):
 
 # ---------------- footage ----------------
 def frames(src, ss, n, cx=0.5, speed=1.0, interp=False, vertical=False):
-    if vertical: vf = f'scale={W}:{H}:flags=lanczos'
+    if vertical: vf = f'hqdn3d=2:1.5:3:3,scale={W}:{H}:flags=lanczos,unsharp=5:5:0.4:5:5:0'
     else:
         x = int(min(max(0, cx * 1920 - 304), 1920 - 608))
         vf = f'crop=608:1080:{x}:0'
         if speed < 1 and interp:
             vf += f",setpts=PTS/{speed},minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1"
         elif speed != 1: vf += f',setpts=PTS/{speed},fps={FPS}'
-        vf += f',scale={W}:{H}:flags=lanczos,unsharp=5:5:0.9:5:5:0'
+        vf += f',hqdn3d=3:2:4:4,scale={W}:{H}:flags=lanczos,unsharp=5:5:0.55:5:5:0'
     p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-ss', str(ss), '-i', src, '-vf', vf, '-frames:v', str(n),
                           '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     last = None
@@ -140,10 +140,10 @@ lut = np.arange(256, dtype=np.float32) / 255
 s_curve = lut + 0.22 * (lut - 0.5) * (1 - np.abs(2 * lut - 1)) * 2  # contrast
 R = np.clip(s_curve * 1.035 + 0.006, 0, 1); G = np.clip(s_curve * 1.0, 0, 1); B = np.clip(s_curve * 0.95 + 0.025 * (1 - lut) ** 3, 0, 1)
 LUT = np.stack([R, G, B], 1) * 255
-def grade(fr, sat=1.08):
+def grade(fr, sat=1.15):
     f = np.empty(fr.shape, np.float32)
     for c in range(3): f[..., c] = LUT[:, c][fr[..., c]]
-    g = f.mean(2, keepdims=True); return g + (f - g) * sat
+    f *= 1.06; g = f.mean(2, keepdims=True); return g + (f - g) * sat
 
 yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
 VIG = np.clip(1 - 0.55 * np.clip(np.sqrt(((xx - W / 2) / (W * .62)) ** 2 + ((yy - H / 2) / (H * .62)) ** 2) - 0.45, 0, 1) ** 1.4, 0, 1)[..., None]
@@ -171,11 +171,11 @@ os.makedirs(os.path.dirname(OUT), exist_ok=True)
 TMP = OUT + '.tmp.mp4'
 enc = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS),
                         '-i', '-', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest',
-                        '-c:v', 'libx264', '-preset', 'slow', '-maxrate', '14M', '-bufsize', '28M', '-crf', '21', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
+                        '-c:v', 'libx264', '-preset', 'slow', '-maxrate', '14M', '-bufsize', '28M', '-crf', '19', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
                         '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', TMP], stdin=subprocess.PIPE)
 GI = [0]
 def emit(f):
-    f = f * (0.7 + 0.3 * VIG) + GRAIN[GI[0] % 6]; GI[0] += 1
+    f = f * (0.9 + 0.1 * VIG); GI[0] += 1
     enc.stdin.write(np.clip(f, 0, 255).astype(np.uint8).tobytes())
 
 def whip(f, k, direction=1):
@@ -196,7 +196,7 @@ def shot(src, ss, n, cx=0.5, speed=1.0, interp=False, vertical=False, z0=1.0, z1
         if post: f = post(f, i)
         if ember: embers(f, GI[0], ember)
         if leak: f += LEAK * leak * max(0, 1 - i / 14) if i < 14 else 0
-        if topgrad: f *= 1 - (0.62 if topgrad is True else topgrad) * TOPGRAD
+        if topgrad: f *= 1 - (0.5 if topgrad is True else topgrad * 0.8) * TOPGRAD
         for nm, st, *rest in text: anim(f, nm, i, st, *rest)
         if whip_in and i < whip_in: f = whip(f, (1 - i / whip_in) ** 2, -1)
         if whip_out and i >= n - whip_out: f = whip(f, ((i - (n - whip_out) + 1) / whip_out) ** 2, -1)
@@ -209,21 +209,21 @@ shot(clip(1298), 5.6, 48, cx=0.45, z0=1.28, z1=1.08, flash_in=4, shake=8, sat=1.
      text=[('hook1', 2, 8, 'pop'), ('hook2', 12, 8, 'pop'), ('hook3', 22, 9, 'pop')])
 # 2. flash montage (white frame between each)
 for src, ss, cx, z in [(1302, 7.0, 0.5, 1.15), (1303, 1.0, 0.5, 1.25), (1297, 0.0, 0.62, 1.1), (1299, 3.0, 0.45, 1.15)]:
-    shot(clip(src), ss, 9, cx=cx, z0=z, z1=z + 0.08, flash_in=2, post=lambda f, i: f * 0.92)
+    shot(clip(src), ss, 9, cx=cx, z0=z, z1=z + 0.08, flash_in=2)
 # 3. title over the empty smoking wok + embers
 shot(clip(1296), 0.5, 66, cx=0.4, z0=1.12, z1=1.0, ember=1.0, whip_out=5, sat=0.95,
-     post=lambda f, i: f * 0.45,
+     post=lambda f, i: f * 0.6,
      text=[('pres', 4, 14, 'fade'), ('t1', 12, 12), ('t2', 20, 14, 'pop'), ('t3', 34, 16, 'fade')])
 # 4. 01 GARLIC
 chap = lambda nm: [('n' + nm, 2, 10, 'fade'), ('c' + nm, 6, 12), ('s' + nm, 16, 14, 'fade')]
 shot(clip(1296), 9.0, 55, cx=0.42, z0=1.0, z1=1.12, fx=0.42, fy=0.55, topgrad=True, ember=0.5, whip_in=5, text=chap('01'))
-shot(clip(1297), 0.0, 33, cx=0.55, z0=1.05, z1=1.15, topgrad=0.85, post=lambda f, i: f * 0.85, ember=0.7, whip_out=5, leak=0.0,
+shot(clip(1297), 0.0, 33, cx=0.55, z0=1.05, z1=1.15, topgrad=0.85, ember=0.7, whip_out=5, leak=0.0,
      text=[('n01', -99), ('c01', -99), ('s01', -99)])
 # 5. 02 FIRE: slow-mo fireball
 shot(clip(1298), 5.4, 96, cx=0.45, speed=0.5, interp=True, z0=1.0, z1=1.14, topgrad=0.85, ember=1.2, whip_in=5, whip_out=5,
      leak=0.6, sat=1.0, text=chap('02'))
 # 6. 03 SAUCE
-shot(clip(1299), 0.6, 36, cx=0.55, z0=1.05, z1=1.12, fy=0.6, topgrad=0.85, whip_in=5, post=lambda f, i: f * 0.85, text=chap('03'))
+shot(clip(1299), 0.6, 36, cx=0.55, z0=1.05, z1=1.12, fy=0.6, topgrad=0.85, whip_in=5, text=chap('03'))
 shot(clip(1299), 2.4, 36, cx=0.45, z0=1.0, z1=1.1, fy=0.6, topgrad=True, flash_in=2,
      text=[('n03', -99), ('c03', -99), ('s03', -99)])
 shot(clip(1300), 0.4, 32, cx=0.55, z0=1.08, z1=1.0, fy=0.6, topgrad=True, whip_out=5, text=[('n03', -99), ('c03', -99), ('s03', -99)])
