@@ -88,7 +88,7 @@ This file is the handover from earlier work in Claude chat. Read it fully before
 - **Known clips:**
   - `veg_mixed_grill_sizzler.mp4`: veg grill smoking on a sizzler (vertical)
   - `IMG_0986.mp4`: mixed grill sizzling on the burner, flames
-  - `IMG_0983.mp4`: seekh kebabs in the tandoor
+  - `IMG_0983.mp4`: CHICKEN TIKKA in the tandoor (NOT seekh kebab)
   - `IMG_0982.mp4`: cheesy chilli chips on a table
   - `IMG_0945.mp4`: bar with Christmas garland, baubles and lights (best Christmas bar shot). NOT tikka skewers.
   - `IMG_0952.mp4`: bar taps with Christmas garland (tighter, weaker shot)
