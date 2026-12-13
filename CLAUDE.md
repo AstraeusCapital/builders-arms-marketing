@@ -90,8 +90,9 @@ This file is the handover from earlier work in Claude chat. Read it fully before
   - `IMG_0986.mp4`: mixed grill sizzling on the burner, flames
   - `IMG_0983.mp4`: seekh kebabs in the tandoor
   - `IMG_0982.mp4`: cheesy chilli chips on a table
-  - `IMG_0945.mp4`: tikka skewers in the tandoor
-  - `IMG_0952.mp4`: bar with Christmas garland
+  - `IMG_0945.mp4`: bar with Christmas garland, baubles and lights (best Christmas bar shot). NOT tikka skewers.
+  - `IMG_0952.mp4`: bar taps with Christmas garland (tighter, weaker shot)
+  - `IMG_2879.mp4`: flambé flame at 3.3 to 4.15 s. After that it shows the OLD "Bar and Grill" logo baked in, so don't use the end.
   - `IMG_0964.mp4`: 3 new dishes with the new menu
   - `IMG_0972.mp4`: salt & pepper chicken on a table
   - `IMG_0226.mp4`: the big room / hall

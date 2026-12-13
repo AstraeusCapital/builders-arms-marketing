@@ -1,0 +1,192 @@
+"""Christmas 'gastro pub' reel: clean, elegant, smooth crossfades, gentle snow, thin gold frame.
+1080x1920, 30fps, SILENT (silent AAC track). Run from repo root: python scripts/christmas_gastro_reel.py
+"""
+import subprocess, os, math
+import numpy as np, cv2
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+W, H, FPS = 1080, 1920, 30
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+A = os.path.join(ROOT, 'assets'); FD = os.path.join(ROOT, 'brand', 'fonts')
+OUT = os.path.join(ROOT, 'output', 'builders_arms_christmas_gastro_reel.mp4')
+def src(n): return os.path.join(A, n)
+def font(f, s): return ImageFont.truetype(os.path.join(FD, f), s)
+BEBAS = 'bebas-neue-latin-400-normal.woff2'; BARLOW = 'barlow-condensed-latin-600-normal.woff2'
+PLAYF = 'playfair-display-latin-600-italic.woff2'; RAJ = 'rajdhani-latin-700-normal.woff2'
+GOLD = (235, 194, 95); GOLDD = (217, 162, 39); CREAM = (251, 246, 234); WHITE = (255, 255, 255)
+NAVY = np.float32([4, 19, 63])
+
+# ---------- text layers ----------
+def layer(fns, top, shadow=True):
+    im = Image.new('RGBA', (W, 700), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    for f in fns: f(d, im)
+    if shadow:
+        a = im.split()[3]; blk = Image.new('RGBA', im.size, (0, 0, 0, 255))
+        sh = Image.new('RGBA', im.size, (0, 0, 0, 0))
+        sh.paste(blk, (0, 3), a.filter(ImageFilter.GaussianBlur(10)).point(lambda v: int(v * .75)))
+        im = Image.alpha_composite(sh, im)
+    arr = np.asarray(im).astype(np.float32) / 255
+    ys, _ = np.where(arr[..., 3] > 0.003)
+    return arr[ys.min():ys.max() + 1], ys.min() + top
+
+def txt(text, f, y, fill, track=0):
+    def fn(d, im):
+        ws = [d.textlength(c, font=f) for c in text]; tw = sum(ws) + track * (len(text) - 1); x = (W - tw) / 2
+        for c, w_ in zip(text, ws): d.text((x, y), c, font=f, fill=fill); x += w_ + track
+    return fn
+
+def rule(y, w=120):
+    def fn(d, im): d.line([((W - w) / 2, y), ((W + w) / 2, y)], fill=GOLD, width=3)
+    return fn
+
+L = {}
+def card(name, kicker, lines, top=200, big=BEBAS, size=150, color=WHITE):
+    fns = []; y = 10
+    if kicker:
+        fns.append(txt(kicker, font(BARLOW, 44), y, GOLD, track=8)); y += 62
+        fns.append(rule(y + 6)); y += 34
+    for ln in lines:
+        fns.append(txt(ln, font(big, size), y, color)); y += int(size * (1.05 if big == BEBAS else 1.25))
+    L[name] = layer(fns, top)
+
+L['hk1'] = layer([txt('Christmas,', font(PLAYF, 160), 0, GOLD)], 250)
+L['hk2'] = layer([txt('BUT MAKE IT DESI.', font(BEBAS, 150), 0, WHITE)], 470)
+card('bar', "THE BUILDER'S ARMS", ['Christmas bookings', 'now open'], top=1180, big=PLAYF, size=100)
+card('grill', 'STRAIGHT OFF THE FLAME', ['SIZZLERS'], size=170)
+card('curry', 'COOKED FRESH TO ORDER', ['PROPER CURRIES'], size=160)
+card('wings', 'FROM THE WOK', ['CRISPY CHILLI WINGS'], size=140)
+card('sizz', 'STRAIGHT FROM THE TANDOOR', ['SEEKH KEBABS'], size=160)
+card('hall', 'BOOK THE BIG ROOM', ['Christmas parties', '& get-togethers'], big=PLAYF, size=100)
+# end card
+mono = Image.open(os.path.join(ROOT, 'brand', 'B_monogram.png')).convert('RGBA'); mono = mono.resize((260, int(260 * mono.height / mono.width)), Image.LANCZOS)
+plaque = Image.open(os.path.join(ROOT, 'brand', 'logo_plaque.png')).convert('RGBA'); plaque = plaque.resize((820, int(820 * plaque.height / plaque.width)), Image.LANCZOS)
+L['e_mono'] = layer([lambda d, im: im.alpha_composite(mono, ((W - mono.width) // 2, 10))], 300, shadow=False)
+L['e1'] = layer([txt('CHRISTMAS BOOKINGS', font(BEBAS, 128), 0, WHITE)], 640)
+L['e2'] = layer([txt('now open', font(PLAYF, 120), 0, GOLD)], 770)
+L['e3'] = layer([rule(10, 160)], 960, shadow=False)
+L['e4'] = layer([txt('CALL  01902 352027', font(BEBAS, 96), 0, WHITE, track=2)], 1010)
+L['e5'] = layer([txt('36 DERRY ST  ·  WOLVERHAMPTON', font(RAJ, 46), 0, CREAM, track=5)], 1125)
+L['e6'] = layer([lambda d, im: im.alpha_composite(plaque, ((W - plaque.width) // 2, 10))], 1240, shadow=False)
+
+def ease(t): t = min(1, max(0, t)); return 1 - (1 - t) ** 3
+def put(f, name, alpha, dy=0):
+    if alpha <= 0: return
+    a, y0 = L[name]; y0 += dy; hh = a.shape[0]; ya, yb = max(0, y0), min(H, y0 + hh)
+    s = a[ya - y0:yb - y0]; m = s[..., 3:4] * min(1, alpha)
+    f[ya:yb] = f[ya:yb] * (1 - m) + s[..., :3] * 255 * m
+def fade_in(f, name, i, start, dur=14, mult=1.0):
+    t = (i - start) / dur
+    if t >= 0: put(f, name, ease(t) * mult, int(36 * (1 - ease(t))))
+
+# ---------- footage ----------
+def frames(path, ss, n, cx=0.5, speed=1.0, interp=False):
+    w, h = map(int, subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height',
+                                             '-of', 'csv=p=0', path]).decode().strip().split(','))
+    if w > h:
+        cw = int(h * 9 / 16) // 2 * 2; x = int(min(max(0, cx * w - cw / 2), w - cw)); pre = f'crop={cw}:{h}:{x}:0,'
+    else: pre = ''
+    sp = f',setpts=PTS/{speed},fps={FPS}' if speed != 1 else ''
+    if interp: sp = f',setpts=PTS/{speed},minterpolate=fps={FPS}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1'
+    vf = f'{pre}hqdn3d=3:2:4:4{sp},scale={W}:{H}:flags=lanczos,unsharp=5:5:0.5:5:5:0'
+    p = subprocess.Popen(['ffmpeg', '-loglevel', 'error', '-ss', str(ss), '-i', path, '-vf', vf, '-frames:v', str(n),
+                          '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    last = None
+    for i in range(n):
+        b = p.stdout.read(W * H * 3)
+        if len(b) == W * H * 3: last = np.frombuffer(b, np.uint8).reshape(H, W, 3)
+        yield last
+    p.stdout.close(); p.wait()
+
+def zoom(fr, z, fx=0.5, fy=0.5):
+    if abs(z - 1) < 1e-4: return fr
+    M = np.float32([[z, 0, (1 - z) * W * fx], [0, z, (1 - z) * H * fy]])
+    return cv2.warpAffine(fr, M, (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+
+lut = np.arange(256, dtype=np.float32) / 255
+sc = lut + 0.12 * (lut - 0.5) * (1 - np.abs(2 * lut - 1)) * 2
+LUT = np.stack([np.clip(sc * 1.03 + .005, 0, 1), sc, np.clip(sc * 0.97 + .01, 0, 1)], 1) * 255
+def grade(fr, sat=1.12, exp=1.04):
+    f = np.empty(fr.shape, np.float32)
+    for c in range(3): f[..., c] = LUT[:, c][fr[..., c]]
+    f *= exp; g = f.mean(2, keepdims=True); return g + (f - g) * sat
+
+yy = np.mgrid[0:H, 0:1][0].astype(np.float32)[..., None]
+TOP = np.clip(1 - yy / 760, 0, 1) ** 1.6  # soft navy tint behind titles
+
+def shot(path, ss, n, cx=0.5, speed=1.0, interp=False, z0=1.0, z1=1.06, fx=0.5, fy=0.5, text=(), tint=0.5, sat=1.12, exp=1.04, bottom=False):
+    for i, fr in enumerate(frames(path, ss, n, cx, speed, interp)):
+        t = i / max(1, n - 1); e = t * t * (3 - 2 * t)
+        f = grade(zoom(fr, z0 + (z1 - z0) * e, fx, fy), sat, exp)
+        if tint: m = (TOP[::-1] if bottom else TOP) * tint; f = f * (1 - m) + NAVY * m
+        out = min(1.0, max(0.0, (n - 1 - i - XF) / 8))  # titles fade before the crossfade
+        for nm, st in text: fade_in(f, nm, i, st, mult=out)
+        yield f
+
+def end_card(n):
+    g = np.clip(1 - np.abs(yy / H - 0.45) * 1.3, 0, 1)
+    base = NAVY + (np.float32([11, 26, 74]) - NAVY) * g + np.zeros((H, W, 3), np.float32)
+    seq = [('e_mono', 0), ('e1', 8), ('e2', 16), ('e3', 24), ('e4', 28), ('e5', 34), ('e6', 40)]
+    for i in range(n):
+        f = base.copy()
+        for nm, st in seq: fade_in(f, nm, i, st, 16)
+        yield f
+
+# ---------- snow + gold frame ----------
+rng = np.random.default_rng(12)
+FL = []
+for depth, cnt in ((0.45, 70), (0.75, 45), (1.0, 22)):
+    for _ in range(cnt):
+        FL.append([rng.uniform(0, W), rng.uniform(-H, H), depth, rng.uniform(0, 6.28)])
+FL = np.array(FL, np.float32)
+def snow(f, i):
+    can = np.zeros((H // 2, W // 2), np.float32)
+    for x0, y0, d, ph in FL:
+        y = (y0 + i * 3.2 * d) % (H + 60) - 30
+        x = (x0 + 22 * d * math.sin(i * 0.03 + ph) + i * 0.4 * d) % W
+        cv2.circle(can, (int(x / 2), int(y / 2)), max(1, int(2.6 * d + 0.3)), float(0.85 * d + 0.15), -1, cv2.LINE_AA)
+    can = cv2.GaussianBlur(can, (0, 0), 1.1)
+    m = cv2.resize(can, (W, H))[..., None]
+    return f * (1 - m * 0.9) + 255 * m * 0.9
+
+FRAME = np.zeros((H, W, 1), np.float32)
+cv2.rectangle(FRAME, (30, 30), (W - 31, H - 31), 1.0, 2, cv2.LINE_AA)
+FRAME2 = np.zeros((H, W, 1), np.float32); cv2.rectangle(FRAME2, (40, 40), (W - 41, H - 41), 0.5, 1, cv2.LINE_AA)
+FR = np.clip(FRAME + FRAME2, 0, 1) * 0.85
+GOLDF = np.float32(GOLD)
+
+os.makedirs(os.path.dirname(OUT), exist_ok=True); TMP = OUT + '.tmp.mp4'
+enc = subprocess.Popen(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS),
+                        '-i', '-', '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-shortest',
+                        '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-maxrate', '14M', '-bufsize', '28M', '-profile:v', 'high',
+                        '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', TMP], stdin=subprocess.PIPE)
+N = [0]
+def emit(f):
+    f = snow(f, N[0]); f = f * (1 - FR) + GOLDF * FR; N[0] += 1
+    enc.stdin.write(np.clip(f, 0, 255).astype(np.uint8).tobytes())
+
+XF = 14  # crossfade frames
+SHOTS = [
+    # hook: flambe flame, title in by frame 3
+    lambda: shot(src('IMG_2879.mp4'), 3.35, 80, speed=0.3, interp=True, z0=1.12, z1=1.0, tint=0.35, sat=1.05, text=[('hk1', 2), ('hk2', 12)]),
+    lambda: shot(src('IMG_0945.mp4'), 0.5, 84, cx=0.3, z0=1.0, z1=1.08, fy=0.25, bottom=True, tint=0.6, text=[('bar', 16)]),
+    lambda: shot(src('tandoori_panner_sizzle.mp4'), 4.6, 84, cx=0.47, z0=1.0, z1=1.02, fy=0.6, text=[('grill', 16)]),
+    lambda: shot(src('professional_video.mp4'), 9.6, 80, speed=0.75, z0=1.0, z1=1.06, fy=0.7, text=[('curry', 16)]),
+    lambda: shot(src('crispy_chilli_wings_IMG_1305.mp4'), 0.3, 88, z0=1.0, z1=1.06, fx=0.43, fy=0.55, text=[('wings', 16)]),
+    lambda: shot(src('IMG_0983.mp4'), 1.0, 84, z0=1.0, z1=1.07, fy=0.55, text=[('sizz', 16)]),
+    lambda: shot(src('IMG_0226.mp4'), 3.0, 100, z0=1.0, z1=1.08, fy=0.4, text=[('hall', 16)]),
+    lambda: end_card(120),
+]
+tail = []
+for k, mk in enumerate(SHOTS):
+    gen = mk(); head = []
+    for i, f in enumerate(gen):
+        if k > 0 and i < XF:
+            a = (i + 1) / (XF + 1); a = a * a * (3 - 2 * a)
+            emit(tail[i] * (1 - a) + f * a); continue
+        head.append(f)
+        if len(head) > XF:
+            emit(head.pop(0))
+    tail = head  # last XF frames, blended into next shot
+for f in tail: emit(f)
+enc.stdin.close(); enc.wait(); os.replace(TMP, OUT)
+print('frames', N[0], 'secs', round(N[0] / FPS, 1), '->', OUT)
