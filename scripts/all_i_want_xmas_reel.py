@@ -201,7 +201,7 @@ def intro():
 
 def iss():
     n = 40
-    for i, fr in enumerate(frames(src('IMG_0226.mp4'), 2.0, n)):
+    for i, fr in enumerate(frames(src('crispy_chilli_wings_IMG_1298.mp4'), 6.0, n, cx=0.5)):
         f = grade(zoom(fr, 1.04 + 0.05 * i / n, 0.5, 0.45), 1.12, 1.05)
         m = TOP * 0.45; f = f * (1 - m) + NAVY * m
         putl(f, kin('I' + 'S' * min(10, 1 + i // 3), 190, 520))
