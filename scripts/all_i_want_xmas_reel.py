@@ -125,10 +125,10 @@ def shot(path, ss, n, cx=0.5, speed=1.0, interp=False, z0=1.0, z1=1.06, fx=0.5, 
 def end_card(n):
     g = np.clip(1 - np.abs(yy / H - 0.45) * 1.3, 0, 1)
     base = NAVY + (np.float32([11, 26, 74]) - NAVY) * g + np.zeros((H, W, 3), np.float32)
-    seq = [('e_mono', 0), ('e1', 8), ('e2', 14), ('e3', 20), ('e4', 26), ('e5', 30), ('e5b', 34), ('e6', 40)]
+    seq = [('e_mono', 0), ('e1', 3), ('e2', 6), ('e3', 9), ('e4', 12), ('e5', 14), ('e5b', 16), ('e6', 18)]
     for i in range(n):
         f = base.copy()
-        for nm, st in seq: fade_in(f, nm, i, st, 16)
+        for nm, st in seq: fade_in(f, nm, i, st, 10)
         yield f
 
 # ---------- snow + gold frame ----------
@@ -182,25 +182,25 @@ def kin(text, size, top, color=SOFT, maxw=940):
 def putl(f, lay, alpha=1.0):
     L['_k'] = lay; put(f, '_k', alpha)
 
-WORDS = [('all', 0), ('I', 8), ('want', 15), ('for', 24)]
+WORDS = [('all', 0), ('I', 7), ('want', 13), ('for', 20)]
 WL = {w: layer([txt(w, font(PLAYF, 190), 0, SOFT)], 280 + k * 235) for k, (w, _) in enumerate(WORDS)}
 
 def intro():
-    n = 118
+    n = 100
     for i, fr in enumerate(frames(src('IMG_0945.mp4'), 0.3, n, cx=0.3)):
         t = i / (n - 1); f = grade(zoom(fr, 1.0 + 0.08 * t, 0.5, 0.3), 1.12, 1.05)
         m = TOP * 0.45; f = f * (1 - m) + NAVY * m
-        if i < 44:
+        if i < 36:
             for w, st in WORDS:
                 if i >= st: L['_w'] = WL[w]; fade_in(f, '_w', i, st, dur=5)
         else:
-            k = i - 44; na = min(22, 1 + k // 3)
-            s = 'CHRISTMA' + 'A' * na + ('S' * min(9, (k - 62) // 2 + 1) if k >= 62 else '')
+            k = i - 36; na = min(18, 1 + k // 3)
+            s = 'CHRISTMA' + 'A' * na + ('S' * min(9, (k - 46) // 2 + 1) if k >= 46 else '')
             putl(f, kin(s, 170, 300))
         yield f
 
 def iss():
-    n = 40
+    n = 36
     for i, fr in enumerate(frames(src('crispy_chilli_wings_IMG_1298.mp4'), 6.0, n, cx=0.5)):
         f = grade(zoom(fr, 1.04 + 0.05 * i / n, 0.5, 0.45), 1.12, 1.05)
         m = TOP * 0.45; f = f * (1 - m) + NAVY * m
@@ -236,7 +236,7 @@ def pic(name, n, panel_h=None, cx=0.5, cy=0.5, z0=1.02, z1=1.10):
     for i in range(n):
         t = i / max(1, n - 1); yield grade(zoom(base, z0 + (z1 - z0) * t), 1.12, 1.04)
 
-D = 22  # food flash length (frames)
+D = 18  # food flash length (frames)
 VEG = 'crop=634:1128:43:76'
 SHOTS = [  # (maker, crossfade_in, snow)
     (intro, 0, True),
@@ -245,14 +245,11 @@ SHOTS = [  # (maker, crossfade_in, snow)
     (lambda: clip(src('IMG_0674.mp4'), 3.0, D), 0, False),                   # lamb chops in the tandoor
     (lambda: pic('IMG_0555.jpeg', D, panel_h=1500, cy=0.55), 0, False),      # salt & pepper chicken
     (lambda: clip(src('veg_mixed_grill_sizzler.mp4'), 2.0, D, crop=VEG), 0, False),  # veg grill
-    (lambda: pic('image_4.jpg', D), 0, False),                               # shahi bhuna
     (lambda: pic('IMG_0979.jpeg', D, panel_h=1350, cx=0.52, cy=0.6), 0, False),      # cheesy chilli chips
-    (lambda: clip(src('IMG_0983.mp4'), 2.0, D), 0, False),                   # chicken tikka tandoor
-    (lambda: pic('image_5.jpg', D, panel_h=1400, cx=0.45), 0, False),        # maharaja mushrooms
     (lambda: clip(src('crispy_chilli_wings_IMG_1305.mp4'), 0.5, D), 0, False),       # crispy chilli wings
     (lambda: pic('IMG_0970.jpeg', D, panel_h=1350), 0, False),               # bhuna, mushrooms, s&p
-    (lambda: pic('mixy.jpg', 48, panel_h=1500, z0=1.0, z1=1.08), 0, False),  # mixed grill hero
-    (lambda: end_card(120), 12, True),
+    (lambda: pic('mixy.jpg', 24, panel_h=1500, z0=1.0, z1=1.08), 0, False),  # mixed grill hero
+    (lambda: end_card(44), 8, True),
 ]
 
 def emit2(f, sn):
