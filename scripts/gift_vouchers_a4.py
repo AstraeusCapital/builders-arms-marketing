@@ -72,8 +72,8 @@ def voucher(photo, centering, serial):
     ctext(d, stub / 2, y0, 'GIFT VOUCHER', F(BARLOW, 42), GOLD, track=8)
     foil_at(img, 0, y0 + 62, serial, F(BEBAS, 76), anchor_center=stub / 2); d = ImageDraw.Draw(img)
     lab = F(BARLOW, 30); yb = y0 + 170
-    d.text((76, yb), 'VALID UNTIL', font=lab, fill=SOFT); d.line([(76, yb + 74), (stub - 64, yb + 74)], fill=(*GOLD, 200), width=2)
-    yb += 104; d.text((76, yb), 'AUTHORISED SIGN / STAMP', font=F(BARLOW, 26), fill=SOFT)
+    d.text((76, yb - 10), 'DATE ISSUED', font=lab, fill=SOFT); d.text((76, yb + 80), 'Valid for 12 months from issue', font=F(PLAYF, 22), fill=GOLD); d.line([(76, yb + 74), (stub - 64, yb + 74)], fill=(*GOLD, 200), width=2)
+    yb += 128; d.text((76, yb), 'AUTHORISED SIGN / STAMP', font=F(BARLOW, 26), fill=SOFT)
     d.rounded_rectangle([76, yb + 40, stub - 64, H - 74], radius=12, outline=(*GOLD, 200), width=2)
     # main panel
     cx = stub + (W - pw - stub) / 2 + 20
