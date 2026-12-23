@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the everyday and Christmas versions of thebuildersarms.com from one source."""
-import json, os, shutil, sys, html as H
+import json, os, re, shutil, sys, zipfile, html as H
 ROOT = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(ROOT, 'src')
 rd = lambda n: open(os.path.join(SRC, n), encoding='utf-8').read()
@@ -11,11 +11,13 @@ PHONE, TEL = '01902 352027', 'tel:01902352027'
 FB = 'https://www.facebook.com/thebuildersarmswolves/'
 IG = 'https://www.instagram.com/thebuildersarm/'
 MSG = 'https://m.me/thebuildersarmswolves'
+REVIEW = 'https://g.page/r/CRKlGj_Zi9naEAE/review'
 MAPS = 'https://www.google.com/maps/search/?api=1&query=The+Builders+Arms+36+Derry+St+Wolverhampton+WV2+1EY'
 
 # ───────────────────────── icons ─────────────────────────
 ICONS = {
  'phone': '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+ 'search': '<circle cx="11" cy="11" r="6.500"/><path d="M16 16l5 5"/>',
  'pin': '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',
  'clock': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  'arrow': '<path d="M5 12h14M13 6l6 6-6 6"/>',
@@ -170,7 +172,7 @@ def menu_html():
         f'<div class="grill"><h4>{e(n)}</h4><p>Includes {e(d)}</p><div class="grill-prices"><div><b>£{a[1]}</b><small>{e(a[0])}</small></div><div><b>£{b[1]}</b><small>{e(b[0])}</small></div></div></div>'
         for n, d, a, b in GRILLS) + '</div><p class="note">Medium serves 2. Large and Full Platter serve 3. All grills are served with fresh salad, mint sauce and chilli sauce.</p>'
     mains = '<div class="mains"><div class="mains-cols"><span>Dish</span><span>Chicken</span><span>Lamb</span><span>Prawns</span></div>' + ''.join(
-        f'<div class="main-row"><div class="item-name">{e(n)}{marks(m)}</div>'
+        f'<div class="main-row" data-s="chicken lamb prawn prawns curry"><div class="item-name">{e(n)}{marks(m)}</div>'
         f'<div class="item-price"><small>Chicken</small>£{c}</div><div class="item-price"><small>Lamb</small>£{l}</div><div class="item-price"><small>Prawns</small>£{p}</div>'
         + (f'<p class="item-desc">{e(d)}</p>' if d else '') + '</div>' for n, c, l, p, d, m in MAINS) + '</div>'
     request = (f'<div class="request"><div class="seal">{ic("star")}</div><div><h4>Special Requests</h4><p>Our chefs are highly experienced and passionate about cooking. '
@@ -195,19 +197,35 @@ def menu_html():
     legend = (f'<div class="legend"><span>{marks("h")} Spicy</span><span>{marks("n")} Nuts</span><span>{marks("g")} Gluten</span><span>{marks("d")} Dairy</span>'
               '<p><strong>Please note:</strong> all our food may contain traces of nuts. Please inform us of any food allergies before ordering. '
               'All our food is freshly prepared by our chefs, so please allow a little extra time during busy periods. We appreciate your patience.</p></div>')
-    return t + p + legend
+    search = ('<div class="find" role="search"><label class="sr" for="find">Search the menu</label><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>'
+              '<input id="find" type="search" placeholder="Find a dish, e.g. paneer" autocomplete="off" enterkeyhint="search">'
+              '<button type="button" id="findX" aria-label="Clear search" hidden>×</button></div><p class="find-n" id="findN" role="status"></p>')
+    return search + t + p + legend
 
 def count_menu():
     return sum(len(x) for x in [NV_STARTERS, VEG_STARTERS, INDO, MAINS, RECS, VEG_MAINS, BIRYANI, WRAPS, RICE, CHIPS, NAAN, EXTRAS, KIDS]) + len(GRILLS)
 
+def price_of(name):
+    """Price straight from the menu data, so a photo card can never disagree with the menu."""
+    for lst in (NV_STARTERS, VEG_STARTERS, INDO, RECS, VEG_MAINS, BIRYANI, WRAPS, RICE, CHIPS, NAAN, EXTRAS, KIDS):
+        for i in lst:
+            if i[0] == name: return i[1]
+    raise KeyError(name)
+
 # ───────────────────────── page pieces ─────────────────────────
+# better cover frames. New file names on purpose, so nobody is served the old ones from cache
+POSTERS = {'signature_lamb': 'signature_lamb_v2', 'professional': 'professional_v2'}
+poster = lambda n: f'assets/posters/{POSTERS.get(n, n)}.jpg'
+def ny(xmas, new_year):
+    """Christmas build only: text that src/xmas.js swaps for the New Year wording from 27 December."""
+    return f'<x-t data-ny="{H.escape(new_year)}">{xmas}</x-t>'  # own tag, so no "span" styling catches it
 def vid(name, cls='', extra=''):
     c = f' class="{cls}"' if cls else ''
-    return f'<video{c} muted loop playsinline preload="none" poster="assets/posters/{name}.jpg" data-src="assets/{name}.mp4" {extra}></video>'
+    return f'<video{c} muted loop playsinline preload="none" poster="{poster(name)}" data-src="assets/{name}.mp4" {extra}></video>'
 
 def pvid(names):
     lst = ','.join(f'assets/{n}.mp4' for n in names)
-    return f'<video muted playsinline preload="none" poster="assets/posters/{names[0]}.jpg" data-src="assets/{names[0]}.mp4" data-list="{lst}"></video>'
+    return f'<video muted playsinline preload="none" poster="{poster(names[0])}" data-src="assets/{names[0]}.mp4" data-list="{lst}"></video>'
 DIMS = json.load(open(os.path.join(SRC, 'video_dims.json'), encoding='utf-8'))
 tall = lambda n: DIMS[n][1] > DIMS[n][0]
 
@@ -226,26 +244,29 @@ FESTIVE = [
 
 def build(theme):
     X = theme == 'christmas'
-    title = ("Christmas at The Builders' Arms | Desi Pub & Grill, Wolverhampton" if X else "The Builders' Arms | Desi Pub & Grill, Wolverhampton")
-    desc = ("Christmas at The Builders' Arms, Wolverhampton. Sizzling mixed grills, homemade Punjabi curries, a well-stocked bar and live sport. Tables and large groups welcome all December. Call 01902 352027."
-            if X else "The Builders' Arms, Wolverhampton's Desi pub and grill. Sizzling mixed grills, homemade Punjabi curries, live sport, a beer garden and private parties. 36 Derry St, WV2 1EY. Call 01902 352027.")
-    ld = {"@context": "https://schema.org", "@type": "Restaurant", "name": "The Builders' Arms", "image": "https://www.thebuildersarms.com/assets/og.jpg",
-          "url": "https://www.thebuildersarms.com/", "telephone": "+441902352027", "priceRange": "££", "servesCuisine": ["Indian", "Punjabi", "Indo-Chinese", "Grill"],
+    title = ("Christmas at The Builder's Arms | Desi Pub & Grill, Wolverhampton" if X else "The Builder's Arms | Desi Pub & Grill, Wolverhampton")
+    desc = ("Christmas at The Builder's Arms, Wolverhampton. Sizzling mixed grills, homemade Punjabi curries, a well-stocked bar and live sport. Tables and large groups welcome all December. Call 01902 352027."
+            if X else "The Builder's Arms, Wolverhampton's Desi pub and grill. Sizzling mixed grills, homemade Punjabi curries, live sport, a beer garden and private parties. 36 Derry St, WV2 1EY. Call 01902 352027.")
+    ld = {"@context": "https://schema.org", "@type": "Restaurant", "name": "The Builder's Arms", "image": "https://www.thebuildersarms.com/assets/og.jpg",
+          "url": "https://www.thebuildersarms.com/", "telephone": "+441902352027", "alternateName": "The Builders Arms", "hasMap": MAPS, "hasMenu": "https://www.thebuildersarms.com/#menu", "priceRange": "££", "servesCuisine": ["Indian", "Punjabi", "Indo-Chinese", "Grill"],
           "address": {"@type": "PostalAddress", "streetAddress": "36 Derry St", "addressLocality": "Wolverhampton", "postalCode": "WV2 1EY", "addressCountry": "GB"},
-          "sameAs": [FB, IG], "acceptsReservations": "True",
+          "sameAs": [FB, IG], "acceptsReservations": True,
           "openingHoursSpecification": [
               {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday"], "opens": "16:00", "closes": "22:00"},
               {"@type": "OpeningHoursSpecification", "dayOfWeek": "Friday", "opens": "15:00", "closes": "22:30"},
               {"@type": "OpeningHoursSpecification", "dayOfWeek": "Saturday", "opens": "14:00", "closes": "22:30"},
               {"@type": "OpeningHoursSpecification", "dayOfWeek": "Sunday", "opens": "14:00", "closes": "22:00"}]}
+    # only days with a confirmed closing time can be given to Google
+    hm = lambda m: f'{m // 60:02d}:{m % 60:02d}'
+    if X: ld["specialOpeningHoursSpecification"] = [{"@type": "OpeningHoursSpecification", "validFrom": k, "validThrough": k, "opens": hm(v['o']), "closes": hm(v['c'])} for *_, k, v in FESTIVE if 'c' in v]
 
     # ── header ──
     if X:
-        bar_left = f'<a class="bar-status" href="#christmas">{ic("tree")}<span>Book your Christmas table</span></a>'
+        bar_left = f'<a class="bar-status" href="#christmas">{ic("tree")}{ny("Book your Christmas table", "Book your New Year table")}</a>'
     else:
         bar_left = '<div class="bar-status"><i class="dot"></i><span data-status>Kitchen open 7 days a week</span></div>'
-    nav_items = [('food', 'Food'), ('menu', 'Menu'), ('inside', 'Inside The Builders'), ('sport', 'Live Sport'), ('gallery', 'Gallery'), ('functions', 'Parties'), ('contact', 'Find Us')]
-    if X: nav_items.insert(0, ('christmas', 'Christmas'))
+    nav_items = [('food', 'Food'), ('menu', 'Menu'), ('inside', "Inside The Builder's"), ('sport', 'Live Sport'), ('gallery', 'Gallery'), ('functions', 'Parties'), ('contact', 'Find Us')]
+    if X: nav_items.insert(0, ('christmas', ny('Christmas', 'New Year')))
     nav = ''.join(f'<li><a href="#{k}">{v}</a></li>' for k, v in nav_items)
     drawer = ''.join(f'<a class="dl" href="#{k}">{v}<span>0{i + 1}</span></a>' for i, (k, v) in enumerate(nav_items))
     book_href = '#christmas' if X else '#contact'
@@ -255,7 +276,7 @@ def build(theme):
     <div class="bar-right"><a class="hide-m" href="{MAPS}" target="_blank" rel="noopener">{ic("pin")} 36 Derry St, WV2 1EY</a><a href="{TEL}">{ic("phone")} {PHONE}</a></div></div></div>
   {XP.garland(baubles=False) + XP.garland(cls='garland garland-m', width=800, swag=200, dip=40, seed=5, baubles=False) if X else ''}
   <nav class="nav" aria-label="Main"><div class="wrap">
-    <a class="logo" href="#top" aria-label="The Builders' Arms, home"><img src="assets/logo_board.png" alt="The Builders' Arms" width="400" height="115"></a>
+    <a class="logo" href="#top" aria-label="The Builder's Arms, home"><img src="assets/logo_board.png" alt="The Builder's Arms" width="400" height="115"></a>
     <ul class="nav-links">{nav}<li><a class="btn btn-gold btn-sm" href="{book_href}">Book a Table</a></li></ul>
     <button class="burger" aria-label="Open menu" aria-expanded="false" aria-controls="drawer"><span></span></button>
   </div></nav>
@@ -266,10 +287,10 @@ def build(theme):
 
     # ── hero ──
     if X:
-        hero_copy = f'''<span class="eyebrow"><span class="eb-long">The Builders' Arms · </span>Christmas 2026</span>
-      <h1><span class="script">Merry Christmas</span><span class="h1-sub">Eat, Drink <em>&amp; Be Merry.</em></span></h1>
-      <p class="lede">Sizzling grills, homemade curries and proper festive cheer in the heart of Wolverhampton. Tables of every size welcome, all December long.</p>
-      <div class="hero-cta"><a class="btn btn-gold" href="#christmas">Book a Christmas Table {ic("arrow")}</a><a class="btn btn-ghost" href="#festive-hours">Festive Opening Hours</a></div>
+        hero_copy = f'''<span class="eyebrow"><span class="eb-long">The Builder's Arms · </span>{ny("Christmas 2026", "New Year")}</span>
+      <h1><span class="script" data-ny="Happy New Year">Merry Christmas</span><span class="h1-sub">Eat, Drink <em>&amp; Be Merry.</em></span></h1>
+      <p class="lede">Sizzling grills, homemade curries and proper festive cheer in the heart of Wolverhampton. Tables of every size welcome, {ny("all December long", "right through the New Year")}.</p>
+      <div class="hero-cta"><a class="btn btn-gold" href="#christmas"><span>Book a <span class="hm">{ny("Christmas", "New Year")} </span>Table</span> {ic("arrow")}</a><a class="btn btn-ghost" href="#festive-hours"><span>Festive <span class="hm">Opening </span>Hours</span></a></div>
       <div class="cd" id="countdown" role="timer" aria-live="off">
         <div class="cd-tiles"><div class="cd-t"><b data-u="d">·</b><small>Days</small></div><div class="cd-t"><b data-u="h">·</b><small>Hours</small></div><div class="cd-t"><b data-u="m">·</b><small>Mins</small></div><div class="cd-t"><b data-u="s">·</b><small>Secs</small></div></div>
         <span class="cd-l">until Christmas Day</span><span class="cd-msg"></span>
@@ -289,13 +310,13 @@ def build(theme):
   {XP.bokeh() + XP.hanging_baubles() + XP.hanging_baubles(mobile=True) if X else ''}<div class="wrap hero-body">{hero_copy}</div>
   <div class="hero-facts"><div class="wrap" style="position:relative">
     <div class="hero-dots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
-    <a class="fact" href="#contact">{ic("clock")}<span><small>Open today</small><b data-today>See opening hours</b></span></a>
+    <a class="fact" href="#contact">{ic("clock")}<span><small data-oplabel>Open today</small><b data-today>See opening hours</b></span></a>
     <a class="fact" href="{TEL}">{ic("phone")}<span><small>Book a table</small><b>{PHONE}</b></span></a>
-    <a class="fact" href="{MAPS}" target="_blank" rel="noopener">{ic("pin")}<span><small>Find us</small><b>36 Derry St, Wolverhampton WV2 1EY</b></span></a>
+    <a class="fact" href="{MAPS}" target="_blank" rel="noopener">{ic("pin")}<span><small>Find us</small><b>36 Derry St, <span class="hm">Wolverhampton </span>WV2 1EY</b></span></a>
   </div></div>
 </section>'''
 
-    mq_words = (['Merry Christmas', 'Sizzling Mixed Grills', 'Festive Get-Togethers', 'Homemade Curries', 'Large Groups Welcome', 'Cold Pints &amp; Warm Welcomes', 'Live Sport']
+    mq_words = ([ny('Merry Christmas', 'Happy New Year'), 'Sizzling Mixed Grills', 'Festive Get-Togethers', 'Homemade Curries', 'Large Groups Welcome', 'Cold Pints &amp; Warm Welcomes', 'Live Sport']
                 if X else ['Sizzling Mixed Grills', 'Homemade Curries', 'Live Sport', 'Beer Garden', 'Private Parties', 'Indo Chinese', 'Cold Pints', 'Family Friendly'])
     mq = ''.join(f'<span>{w}</span>' for w in mq_words)
     marquee = f'<div class="marquee" aria-hidden="true"><div class="marquee-track">{mq}{mq}</div></div>'
@@ -303,15 +324,15 @@ def build(theme):
     # ── christmas section ──
     festive = ''
     if X:
-        rows = ''.join(f'<div class="fh"><b>{e(n)}</b><i class="ld"></i><span>{e(t)}</span><small>{e(dt)}</small>' + (f'<em>{e(note)}</em>' if note else '') + '</div>' for n, dt, t, note, _, _ in FESTIVE)
+        rows = ''.join(f'<div class="fh" data-date="{k}"><b>{e(n)}</b><i class="ld"></i><span>{e(t)}</span><small>{e(dt)}</small>' + (f'<em>{e(note)}</em>' if note else '') + '</div>' for n, dt, t, note, k, _ in FESTIVE)
         festive = f'''
 <section class="festive on-dark" id="christmas">
   <div class="wrap festive-grid">
     <div class="rv">
-      <span class="eyebrow">Christmas 2026</span>
-      <span class="fest-script" aria-hidden="true">The Christmas Table</span>
-      <h2 class="title">Gather Round. <em>It's Christmas</em> at The Builders'.</h2>
-      <p class="lede">Sizzling grills, homemade curries, a well-stocked bar and a proper festive atmosphere. Whether it's a table for two, the whole family or the entire team from work, we'd love to have you this December.</p>
+      <span class="eyebrow">{ny("Christmas 2026", "New Year")}</span>
+      <span class="fest-script" aria-hidden="true" data-ny="The New Year Table">The Christmas Table</span>
+      <h2 class="title" data-ny="See In <em>the New Year</em> at The Builder's.">Gather Round. <em>It's Christmas</em> at The Builder's.</h2>
+      <p class="lede">Sizzling grills, homemade curries, a well-stocked bar and a proper festive atmosphere. Whether it's a table for two, the whole family or the entire team from work, we'd love to have you {ny('this December', 'over the New Year')}.</p>
       <div class="wreath">
         <div>{ic("users")}<b>Tables of every size</b><span>From a cosy table for two to one long table for everyone. Large bookings are welcome any day.</span></div>
         <div>{ic("briefcase")}<b>Work dos &amp; team meals</b><span>Bring the whole team. Tell us your numbers and we'll get the tables ready.</span></div>
@@ -332,6 +353,11 @@ def build(theme):
 </section>'''
 
     # ── food ──
+    NEW = [('Salt and Pepper Chicken', 'new_salt_pepper_chicken', 'indo', 'Crispy chicken tossed with peppers, onion and spring onion. A massive hit.'),
+           ('Shahi Bhuna', 'new_shahi_bhuna', 'recs', 'Chicken, lamb and prawns, slow-cooked together in one rich curry.'),
+           ('Maharaja Mushrooms', 'new_maharaja_mushrooms', 'vegstarters', 'Golden mushroom kofta in a rich, creamy cheese sauce.'),
+           ('Cheesy Chilli Chips', 'new_cheesy_chilli_chips', 'rice', 'Chips in chilli sauce with melted cheese and spring onion.')]
+    new_cards = ''.join(f'<button class="dish rv" data-open="{tab}"><img src="assets/{img}.webp" alt="{e(n)}" loading="lazy" width="900" height="675"><span class="dish-b"><b>{e(n)}</b><i>£{price_of(n)}</i><span>{e(d)}</span></span></button>' for n, img, tab, d in NEW)
     food = f'''
 <section class="food" id="food">
   <div class="wrap">
@@ -340,23 +366,25 @@ def build(theme):
       <p class="lede rv d1">Every dish is cooked fresh to order by chefs with generations of Punjabi tradition behind them. Clay oven grills, slow-cooked curries and fiery Indo Chinese, done the way it should be done.</p>
     </div>
     <div class="food-grid">
-      <button class="card c-a rv" data-lb="food" aria-label="View photo: Mixed Grill Platter"><img src="assets/platter_hero.jpg" alt="Mixed grill platter piled with fish pakora, lamb chops, chicken tikka and wings" loading="lazy" width="1200" height="900"><span class="price">from £18.95</span>
-        <div class="card-body"><span class="tag">House Favourite</span><h3>Mixed Grill Platter</h3><p>Chicken tikka, chicken wings, lamb seekh kebab, fish and lamb chops, sizzling from the clay oven. Full Platter £23.95.</p></div></button>
-      <div class="card c-b rv d1">{vid("signature_lamb")}<span class="price">£12.95</span>
+      <button class="card c-a rv" data-lb="food" aria-label="View photo: Mixed Grill Platter"><img src="assets/platter_hero.jpg" alt="Mixed grill platter piled with fish pakora, lamb chops, chicken tikka and wings" loading="lazy" width="1200" height="900"><span class="price">from £{GRILLS[0][3][1]}</span>
+        <div class="card-body"><span class="tag">House Favourite</span><h3>Mixed Grill Platter</h3><p>Chicken tikka, chicken wings, lamb seekh kebab, fish and lamb chops, sizzling from the clay oven. Full Platter £{GRILLS[0][2][1]}.</p></div></button>
+      <div class="card c-b rv d1">{vid("signature_lamb")}<span class="price">£{price_of("Lamb Sharabi")}</span>
         <div class="card-body"><span class="tag">Chef's Signature</span><h3>Lamb Sharabi</h3><p>Lamb cooked with Indian spices and a touch of whiskey.</p></div></div>
-      <button class="card c-c rv d1" data-lb="food" aria-label="View photo: Lamb Chops"><img src="assets/chops_close.jpg" alt="Tandoori lamb chops with lemon and coriander" loading="lazy" width="719" height="959"><span class="price">£12.00</span>
+      <button class="card c-c rv d1" data-lb="food" aria-label="View photo: Lamb Chops"><img src="assets/chops_close.jpg" alt="Tandoori lamb chops with lemon and coriander" loading="lazy" width="719" height="959"><span class="price">£{price_of("Lamb Chops (5 pieces)")}</span>
         <div class="card-body"><span class="tag">Must Try</span><h3>Lamb Chops</h3><p>Marinated and char-grilled in the tandoor.</p></div></button>
-      <div class="card c-d rv">{vid("professional", extra='data-start="2"')}
+      <div class="card c-d rv">{vid("professional", extra='data-start="2.5"')}
         <div class="card-body"><span class="tag">Authentic</span><h3>Homemade Curries</h3><p>Balti, karahi, masala, butter and more. Slow-cooked and deeply spiced.</p></div></div>
       <button class="card c-e rv d1" data-lb="food" aria-label="View photo: Pakoras and Starters"><img src="assets/fish_pakora.jpg" alt="Golden fish pakora" loading="lazy" width="1200" height="900">
         <div class="card-body"><span class="tag">Crispy &amp; Spiced</span><h3>Pakoras &amp; Starters</h3><p>Fish, chicken, paneer and prawn. Golden and crisp.</p></div></button>
-      <div class="card c-f rv d2">{vid("fire2")}<span class="price">£9.50</span>
+      <div class="card c-f rv d2">{vid("fire2")}<span class="price">£{price_of("Tandoori Paneer Tikka")}</span>
         <div class="card-body"><span class="tag">From the Tandoor</span><h3>Tandoori Paneer</h3><p>Paneer flame-cooked fresh in the clay oven.</p></div></div>
-      <button class="card c-g rv" data-lb="food" aria-label="View photo: Indo Chinese"><img src="assets/noodles.jpg" alt="Indo Chinese noodles with peppers and onion" loading="lazy" width="1278" height="959"><span class="price">from £7.95</span>
+      <button class="card c-g rv" data-lb="food" aria-label="View photo: Indo Chinese"><img src="assets/noodles.jpg" alt="Indo Chinese noodles with peppers and onion" loading="lazy" width="1278" height="959"><span class="price">from £{min((i[1] for i in INDO), key=float)}</span>
         <div class="card-body"><span class="tag">Fusion Favourites</span><h3>Indo Chinese</h3><p>Bold, fiery and utterly addictive.</p></div></button>
       <button class="card c-h rv d1" data-lb="food" aria-label="View photo: Feasts for the table"><img src="assets/spread_flat.jpg" alt="A full table of grills, curries, noodles, naan and masala chips" loading="lazy" width="1200" height="900">
         <div class="card-body"><span class="tag">For the Whole Table</span><h3>Feasts Made for Sharing</h3><p>Grills, curries, naan and sides. Order big and pass it round.</p></div></button>
     </div>
+    <div class="new-head rv"><span class="eyebrow">New On The Menu</span><h3>You Asked. <em>We Cooked.</em></h3></div>
+    <div class="dishes">{new_cards}</div>
     <div class="chips rv"><span>Jump to</span>
       <button class="chip" data-open="grills">Sizzling Grills</button><button class="chip" data-open="starters">Starters</button><button class="chip" data-open="mains">Curries</button>
       <button class="chip" data-open="recs">Builder's Recommendations</button><button class="chip" data-open="veg">Vegetarian</button><button class="chip" data-open="indo">Indo Chinese</button>
@@ -369,9 +397,9 @@ def build(theme):
 <section class="menu" id="menu">
   <div class="wrap">
     <div class="head-center rv"><span class="eyebrow">The Full Menu</span><h2 class="title">Everything <em>We Serve</em></h2>
-      <p class="lede">All meals are cooked fresh to order. {"Our full menu is served right through the festive season." if X else "Pick a section to browse the full menu."}</p></div>
+      <p class="lede">All meals are cooked fresh to order. {"Our full menu is served right through the festive season, except Christmas Day when we're drinks only." if X else "Search for a dish or pick a section."}</p></div>
     {menu_html()}
-    <div class="fn-cta rv" style="justify-content:center;margin-top:2.5rem"><a class="btn btn-gold" href="{TEL}">{ic("phone")} Call to Book or Order · {PHONE}</a><a class="btn btn-line" href="{MSG}" target="_blank" rel="noopener">{ic("msg")} Message Us</a></div>
+    <div class="fn-cta rv" style="justify-content:center;margin-top:2.5rem"><a class="btn btn-gold" href="{TEL}">{ic("phone")} <span>Call to Book or Order<span class="hm"> · {PHONE}</span></span></a><a class="btn btn-line" href="{MSG}" target="_blank" rel="noopener">{ic("msg")} Message Us</a></div>
   </div>
 </section>'''
 
@@ -380,13 +408,13 @@ def build(theme):
   <div class="wrap inside-grid">
     <div class="collage rv">
       <figure>{vid("bar_area")}</figure>
-      <figure><img src="assets/bar_pic.jpg" alt="The well-stocked bar at The Builders' Arms" loading="lazy" width="1280" height="960"></figure>
+      <figure><img src="assets/bar_pic.jpg" alt="The well-stocked bar at The Builder's Arms" loading="lazy" width="1280" height="960"></figure>
       <figure>{vid("matchnight")}</figure>
     </div>
     <div class="rv d1">
-      <span class="eyebrow">Inside The Builders</span>
+      <span class="eyebrow">Inside The Builder's</span>
       <h2 class="title">More Than Just <em>Great Food</em></h2>
-      <p class="lede">Great atmosphere, great drinks and great company. From a well-stocked bar and ice-cold pints to packed football nights, family dinners and private parties, The Builders' Arms is where Wolverhampton comes together.</p>
+      <p class="lede">Great atmosphere, great drinks and great company. From a well-stocked bar and ice-cold pints to packed football nights, family dinners and private parties, The Builder's Arms is where Wolverhampton comes together.</p>
       <div class="feats">
         <div class="feat">{ic("ball")}<b>Football Nights</b><span>Packed atmosphere, big screens, incredible energy.</span></div>
         <div class="feat">{ic("glove")}<b>Boxing Events</b><span>Big fight nights with full food and drinks service.</span></div>
@@ -404,7 +432,7 @@ def build(theme):
       <p class="lede">Multiple big screens, great sound, and food and drink served throughout. Every major fixture, every time.</p></div>
     <div class="stage rv">
       <div class="stage-main">{pvid(["matchnight","venue3","secondroom"])}
-        <div class="stage-cap"><div><h3>Match Night at The Builders'</h3><p>Big screens · Big atmosphere · Every game</p></div><span class="live">Live sport</span></div></div>
+        <div class="stage-cap"><div><h3>Match Night at The Builder's</h3><p>Big screens · Big atmosphere · Every game</p></div><span class="live">Live sport</span></div></div>
       <div class="stage-side">{pvid(["busymatch","sports1"])}</div>
       <div class="stage-side">{pvid(["matchday_busy","sports2"])}</div>
     </div>
@@ -423,13 +451,13 @@ def build(theme):
         cls = 'tall' if tall(name) else ''
         return f'<div class="tile vid {cls}" data-cat="{cat}"{FEAT if feat else ""}>{vid(name, vcls)}</div>'
     tiles = ''.join([
-        gvid('food', 'signature_lamb', True), gvid('sport', 'busymatch', True), gvid('events', 'party_hall', True), gvid('vibe', 'bar_area', True),
+        gvid('food', 'signature_lamb', True), gvid('sport', 'busymatch', True), gvid('events', 'hall_dressed', True), gvid('vibe', 'bar_area', True),
         gimg('food', 'platter_hero.jpg', 'Mixed grill platter'), gimg('food', 'sizzler_boat.jpg', 'Mixed grill sizzler'), gvid('food', 'grills_sizzle'), gvid('food', 'curries_new'),
         gvid('food', 'paneer_wok'), gvid('food', 'tandoori_paneer'), gvid('food', 'food_paneer'), gvid('food', 'professional'), gimg('food', 'spread_flat.jpg', 'A full table of grills and curries'),
         gvid('food', 'wokfire'), gvid('food', 'fire1'), gvid('food', 'fire2'), gimg('food', 'spread_new_vert.jpg', 'Feast for the table'),
         gvid('sport', 'matchday_busy'), gvid('sport', 'sports1'), gvid('sport', 'sports2'),
-        gvid('events', 'venue2'),
-        gimg('vibe', 'bar_pic.jpg', "The bar at The Builders' Arms"), gvid('vibe', 'venue3'),
+        gimg('events', 'hall_top_table.jpg', 'The function room dressed for a wedding with a flower-covered top table'),
+        gimg('vibe', 'bar_pic.jpg', "The bar at The Builder's Arms"), gvid('vibe', 'venue3'), gvid('vibe', 'big_room'),
         gvid('garden', 'garden1'), gvid('garden', 'garden2'),
     ])
     fl = [('all', 'Highlights'), ('food', 'Food'), ('sport', 'Match Day'), ('events', 'Private Events'), ('vibe', 'The Vibe'), ('garden', 'Beer Garden')]
@@ -448,7 +476,7 @@ def build(theme):
     functions = f'''
 <section class="functions" id="functions">
   <div class="wrap fn-grid">
-    <div class="fn-media rv">{vid("party_hall")}</div>
+    <div class="fn-media rv">{vid("hall_dressed")}</div>
     <div class="rv d1">
       <span class="eyebrow">Private Parties &amp; Large Bookings</span>
       <h2 class="title">Make Your Next Event <em>Unforgettable</em></h2>
@@ -476,8 +504,9 @@ def build(theme):
       <div class="info rv">
         <a class="info-card" href="{TEL}">{ic("phone")}<span><small>Phone</small><b>{PHONE}</b></span></a>
         <a class="info-card" href="{MAPS}" target="_blank" rel="noopener">{ic("pin")}<span><small>Address</small><b>36 Derry St, Wolverhampton WV2 1EY</b></span></a>
-        <div class="info-card">{ic("clock")}<div style="flex:1"><small>Opening Hours (Kitchen)</small><div class="hours">{hours}</div></div></div>
+        <div class="info-card">{ic("clock")}<div style="flex:1"><small>Opening Hours</small><div class="hours">{hours}</div><p class="hours-n" data-hoursnote hidden>Includes our festive hours for the coming week.</p></div></div>
         {festive_link}
+        <a class="info-card" href="{REVIEW}" target="_blank" rel="noopener">{ic("star")}<span><small>Been in lately?</small><b>Leave us a Google review</b></span></a>
         <div class="contact-cta">
           <a class="btn btn-gold" href="{TEL}">{ic("phone")} Call Now</a>
           <a class="btn btn-ghost" href="{MAPS}" target="_blank" rel="noopener">{ic("pin")} Get Directions</a>
@@ -486,25 +515,25 @@ def build(theme):
           <a class="soc" href="{MSG}" target="_blank" rel="noopener" aria-label="Facebook Messenger">{ic("msg")}</a>
         </div>
       </div>
-      <div class="map rv d1"><iframe data-src="https://maps.google.com/maps?q=36+Derry+St+Wolverhampton+WV2+1EY&output=embed" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Map showing The Builders' Arms, 36 Derry St, Wolverhampton"></iframe></div>
+      <div class="map rv d1"><iframe data-src="https://maps.google.com/maps?q=36+Derry+St+Wolverhampton+WV2+1EY&output=embed" loading="lazy" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Map showing The Builder's Arms, 36 Derry St, Wolverhampton"></iframe></div>
     </div>
   </div>
 </section>'''
 
-    strip = (f'<div class="finale">{XP.garland(seed=11)}{XP.garland(cls="garland garland-m", width=800, swag=200, dip=40, seed=13)}<div class="wrap"><p class="finale-script">Merry Christmas</p><p class="finale-sub">&amp; a Happy New Year</p><div class="flourish"></div><p class="finale-from">From all of us at The Builders\' Arms. Thank you for your custom this year.</p></div></div>' if X else
-             '<div class="season-strip"><h3>Good food. Cold pints. Proper company.</h3><p>See you at The Builders\'</p></div>')
+    strip = (f'<div class="finale">{XP.garland(seed=11)}{XP.garland(cls="garland garland-m", width=800, swag=200, dip=40, seed=13)}<div class="wrap"><p class="finale-script" data-ny="Happy New Year">Merry Christmas</p><p class="finale-sub" data-ny="Wishing you a great year ahead">&amp; a Happy New Year</p><div class="flourish"></div><p class="finale-from">From all of us at The Builder\'s Arms. Thank you for your custom this year.</p></div></div>' if X else
+             '<div class="season-strip"><h3>Good food. Cold pints. Proper company.</h3><p>See you at The Builder\'s</p></div>')
     foot_links = ''.join(f'<li><a href="#{k}">{v}</a></li>' for k, v in nav_items)
     footer = f'''
 {strip}
 <footer>
   <div class="wrap">
     <div class="foot">
-      <div><img src="assets/logo_board.png" alt="The Builders' Arms" loading="lazy" width="400" height="115"><p>Wolverhampton's Desi pub and grill. Authentic Punjabi and Indian food, live sport, a beer garden and private parties.</p></div>
+      <div><img src="assets/logo_board.png" alt="The Builder's Arms" loading="lazy" width="400" height="115"><p>Wolverhampton's Desi pub and grill. Authentic Punjabi and Indian food, live sport, a beer garden and private parties.</p></div>
       <div><h4>Explore</h4><ul>{foot_links}</ul></div>
       <div><h4>Visit</h4><ul><li><a href="{MAPS}" target="_blank" rel="noopener">36 Derry St<br>Wolverhampton WV2 1EY</a></li><li><a href="{TEL}">{PHONE}</a></li></ul></div>
-      <div><h4>Follow</h4><ul><li><a href="{FB}" target="_blank" rel="noopener">Facebook</a></li><li><a href="{IG}" target="_blank" rel="noopener">Instagram</a></li><li><a href="{MSG}" target="_blank" rel="noopener">Messenger</a></li></ul></div>
+      <div><h4>Follow</h4><ul><li><a href="{FB}" target="_blank" rel="noopener">Facebook</a></li><li><a href="{IG}" target="_blank" rel="noopener">Instagram</a></li><li><a href="{MSG}" target="_blank" rel="noopener">Messenger</a></li><li><a href="{REVIEW}" target="_blank" rel="noopener">Google reviews</a></li></ul></div>
     </div>
-    <div class="foot-bottom"><span>© <span id="yr">2026</span> The Builders' Arms, Wolverhampton. All rights reserved.</span>{'<button class="snow-toggle" id="snowToggle" type="button">❄ Snow: on</button>' if X else '<span>Punjabi &amp; Indian Cuisine · Live Sport · Beer Garden</span>'}</div>
+    <div class="foot-bottom"><span>© <span id="yr">2026</span> The Builder's Arms, Wolverhampton. All rights reserved.</span>{'<button class="snow-toggle" id="snowToggle" type="button">❄ Snow: on</button>' if X else '<span>Punjabi &amp; Indian Cuisine · Live Sport · Beer Garden</span>'}</div>
   </div>
 </footer>
 <div class="fab"><a class="msg" href="{MSG}" target="_blank" rel="noopener" aria-label="Message us on Facebook Messenger">{ic("msg")}</a><a class="call" href="{TEL}" aria-label="Call us">{ic("phone")}</a></div>
@@ -512,7 +541,7 @@ def build(theme):
 <div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Photo viewer"><button class="x" aria-label="Close">×</button><button class="p" aria-label="Previous photo">‹</button><img id="lbImg" src="" alt=""><button class="n" aria-label="Next photo">›</button></div>'''
 
     css = rd('styles.css') + (XP.apply_css(rd('xmas.css')) if X else '')
-    special = {k: v for *_, k, v in FESTIVE} if X else {}
+    special = {k: v for *_, k, v in FESTIVE}  # both builds, so the everyday site is right on festive dates too
     js = rd('app.js').replace('/*HOURS*/{}', json.dumps(HOURS_JS)).replace('/*SPECIAL*/{}', json.dumps(special))
     if X: js += '\n' + rd('xmas.js')
     XHEAD = ('''
@@ -533,6 +562,11 @@ def build(theme):
 <meta property="og:description" content="{H.escape(desc)}">
 <meta property="og:url" content="https://www.thebuildersarms.com/">
 <meta property="og:image" content="https://www.thebuildersarms.com/assets/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="Mixed grill platter at The Builder's Arms">
+<meta property="og:site_name" content="The Builder's Arms">
+<meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
@@ -549,7 +583,7 @@ def build(theme):
 <body class="{'xmas' if X else 'everyday'}">
 {sprite(X)}
 {XP.intro() + '<canvas id="snow" aria-hidden="true"></canvas>' if X else ''}
-<a class="sr" href="#food">Skip to content</a>
+<a class="sr skip" href="#food">Skip to content</a>
 {header}
 <main>
 {hero}
@@ -585,3 +619,15 @@ if __name__ == '__main__':
         for f in ('netlify.toml', 'robots.txt', 'sitemap.xml'):
             if os.path.exists(os.path.join(ROOT, f)): shutil.copy(os.path.join(ROOT, f), out)
         print(theme, os.path.getsize(os.path.join(out, 'index.html')) // 1024, 'KB', '| menu items:', count_menu())
+        if '--zip' in sys.argv:
+            # ready to drop on Netlify: real files only, and only the photos and videos the page actually uses
+            page = open(os.path.join(out, 'index.html'), encoding='utf-8').read()
+            used = sorted(set(re.findall(r'assets/[\w./-]+\.\w+', page)))
+            missing = [a for a in used if not os.path.exists(os.path.join(ROOT, a))]
+            if missing: sys.exit(f'missing assets: {missing}')
+            rel = os.path.join(ROOT, 'release'); os.makedirs(rel, exist_ok=True)
+            name = f'builders-arms-{theme}'
+            with zipfile.ZipFile(os.path.join(rel, name + '.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+                for f in ('index.html', 'netlify.toml', 'robots.txt', 'sitemap.xml'): z.write(os.path.join(out, f), f'{name}/{f}')
+                for a in used: z.write(os.path.join(ROOT, a), f'{name}/{a}')
+            print('  release zip:', len(used), 'assets,', os.path.getsize(os.path.join(rel, name + '.zip')) // 1048576, 'MB')

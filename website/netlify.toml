@@ -1,4 +1,4 @@
-# Caching headers for The Builders' Arms
+# Caching headers for The Builder's Arms
 [[headers]]
   for = "/assets/*"
   [headers.values]

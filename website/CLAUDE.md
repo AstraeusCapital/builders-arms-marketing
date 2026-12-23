@@ -1,4 +1,4 @@
-# The Builders' Arms website: handover for Claude Code
+# The Builder's Arms website: handover for Claude Code
 
 Read this first. It's everything from the earlier Claude chats (Nov to Dec 2026), so you don't need to ask the owner to explain it all again.
 
@@ -8,7 +8,7 @@ Read this first. It's everything from the earlier Claude chats (Nov to Dec 2026)
 
 | | |
 |---|---|
-| Name | The Builders' Arms (always with the apostrophe after the s) |
+| Name | The Builder's Arms (apostrophe before the s, matching the pub sign, the logo and the printed menu. Changed from "Builders'" on 23 Dec 2026, see section 12) |
 | What it is | A Desi gastropub: sizzling mixed grills, homemade Punjabi curries, Indo-Chinese, a proper bar, live sport, beer garden, function room |
 | Address | 36 Derry St, Wolverhampton WV2 1EY |
 | Phone | 01902 352027 (`tel:01902352027`, schema `+441902352027`) |
@@ -28,7 +28,7 @@ Booking is by **phone or Messenger only**. There's no online booking system, no 
 | Saturday | 2pm to 10:30pm |
 | Sunday | 2pm to 10pm |
 
-### Festive hours 2026 (only shown on the Christmas site)
+### Festive hours 2026 (the card is Christmas only, but both builds know these hours)
 | Day | Hours |
 |---|---|
 | Christmas Eve, Thu 24 Dec | Open from 3pm |
@@ -60,7 +60,7 @@ The pub and the kitchen open at the same time on all of these days except Christ
 - **Two versions of the same site:**
   - **Christmas:** live from 1 December 2026.
   - **Everyday:** goes back up in January.
-- **Switch back to the everyday site on or after 2 January.** If you switch on 1 January, the everyday build doesn't know about the New Year's Day hours, and its "open now" badge would show normal Friday hours (3pm) instead of 2pm.
+- **Switch back to the everyday site on or after 2 January.** Since 23 Dec 2026 the everyday build also knows the festive hours, so its hours are right whichever day you switch.
 - `netlify.toml` sets cache headers:
   - `/assets/*`: 30 days.
   - Fonts: 1 year, immutable.
@@ -85,7 +85,8 @@ builders-arms-website/
 │   └── netlify.toml        ← stray copy, unused. The real one is at the root
 ├── assets/                 ← photos, videos (.mp4), posters/ (video poster jpgs), fonts/, logos, favicons, og.jpg
 ├── netlify.toml, robots.txt, sitemap.xml   ← copied into each build
-├── tools/                  ← Playwright check scripts (shoot.py, phone.py, interact.py)
+├── release/                ← ready-to-upload zips from `build.py --zip` (generated, not in Git)
+├── tools/                  ← check.js (main checks, both builds) plus older Playwright scripts (shoot.py, phone.py, interact.py)
 ├── menu/                   ← the FINAL menu PDF (source of truth) + plain-text copy of the menu as shown on site
 └── dist/                   ← build output (generated, don't hand-edit)
     ├── everyday/index.html
@@ -113,7 +114,8 @@ christmas 184 KB | menu items: 114
   - The build tries to make a **symlink** to `../../assets`.
   - On Windows without symlink rights, it **copies** the folder instead (about 28 MB).
   - If it's a copied folder, rebuilding refreshes it.
-- **Before dragging to Netlify, make sure `dist/<theme>/assets` is a real folder.** If it's a symlink, replace it with a copy first, or just zip a copied version.
+- **Easiest way to get something to upload:** `python build.py --zip` writes `release/builders-arms-christmas.zip` and `release/builders-arms-everyday.zip`. Unzip, then drag the folder inside onto Netlify. They hold real files, and only the photos and videos the page uses.
+- If you drag from `dist/` instead, make sure `dist/<theme>/assets` is a real folder. If it's a symlink, replace it with a copy first, or just zip a copied version.
 - One generator makes both versions: `build(theme)` sets `X = theme == 'christmas'`, and every Christmas-only piece is wrapped in `{... if X else ''}`.
 
 ### Hard rule: Christmas changes must not change the everyday output
@@ -177,6 +179,17 @@ All copy and data live in `build.py`. There's no CMS.
 - **Don't** split weekday and weekend (e.g. "private hire weekdays only"). He explicitly rejected that.
 - **Do** mention private parties exist, but as a secondary thing. At Christmas the push is normal and large table bookings.
 - There's **no set Christmas menu**. The full normal menu is served all through the festive season.
+
+---
+
+### Added 23 Dec 2026
+- **Photo card prices** come from the menu data with `price_of('Dish Name')`. Never type a price into a card by hand (Lamb Chops once showed 12.00 on its card and 13.00 on the menu).
+- **`NEW`** in `build(theme)`: the four "You Asked. We Cooked." cards. Text sits under the photo, never over it. Swap dishes there.
+- **Menu search** (`#find`, in `app.js`): matches names and descriptions and copes with common misspellings. It deliberately ignores allergen badges, so nobody mistakes a search for "gluten" for a gluten free list.
+- **Hours logic**: the weekly table shows the real hours for the coming 7 days, festive days included. Days listed as "open from" never say "open now", because we have no confirmed closing time.
+- **`ny('Christmas text', 'New Year text')`** and `data-ny`: from 27 December the Christmas site swaps to New Year wording by itself.
+- **`POSTERS`**: replacement cover frames for videos whose first frame was blurry or black.
+- **Not used on the site any more:** `venue2.mp4` (private party guests, including a child, clearly visible) and `party_hall.mp4` (CapCut watermark, replaced by the cropped `hall_dressed.mp4`). Don't put them back.
 
 ---
 
@@ -262,7 +275,7 @@ In `build.py`, search for `2026`:
 - The `#christmas` eyebrow "Christmas 2026".
 - The invite `.sub` "Christmas & New Year 2026".
 - All the `FESTIVE` dates (keys like `'2026-12-24'` **and** the weekday text, since weekdays change every year).
-- The footer © year span (`#yr`). It's static text, so no JS updates it.
+- The footer © year updates itself.
 
 The countdown works out the year by itself.
 
@@ -310,6 +323,8 @@ The raw phone videos (about 550 MB) aren't in it. The site uses compressed versi
 
 ## 11. Testing (do this before handing anything back)
 
+Main check, about 15 seconds, both builds: `python build.py`, then `node tools/check.js` (needs Node with playwright). It covers layout at four widths, errors, festive hours on 11 dates, New Year wording, search, tabs, gallery, intro and snow. Set `DIST=<folder>` to test another copy.
+
 Serve `dist/` locally, then check in a real browser and/or Playwright:
 ```bash
 cd dist && python -m http.server 8801
@@ -355,11 +370,15 @@ The scripts in `tools/` need `pip install playwright` then `playwright install c
 - **1 Dec 2026:** the Christmas site was due to go live.
 - **23 Dec 2026:** moved to Claude Code with this handover. `build.py` now falls back to copying `assets` when Windows won't allow symlinks. Output is unchanged.
 
+- **23 Dec 2026, later:** the owner asked to "fix everything you think needs fixing and make the site much better".
+  - Fixed: Lamb Chops card price, normal Friday hours showing in the hours table on Christmas Day, blurry and black video covers, phone layout clashes, name now matches the sign.
+  - Added: new dishes strip, menu search, New Year wording, Google review link, upload zips, `tools/check.js`.
+
 ---
 
 ## 13. Open items / to-do
 
-1. **January:** deploy the everyday site **on or after 2 Jan 2027** (see section 3). Rebuild first so it has the latest menu (it already does as of 23 Dec).
+1. **Now:** upload the new Christmas build. **January:** deploy the everyday site **on or after 2 Jan 2027** (see section 3).
 2. **Printed menu typo:** "rich, aromatic Indian with traditional spices" is missing "sauce". The owner needs to fix it before the next print run (the site already says "sauce").
 3. **Folder sync:** earlier sessions couldn't write directly to his PC. Make sure `Content for site` on his machine has the 29 Nov builds and the FINAL menu, or refresh it from here.
 4. **Next Christmas (2027):** update the hard-coded 2026 bits and the `FESTIVE` dates and weekdays (section 8), confirm festive hours with the owner, and check the menu is still current.

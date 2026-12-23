@@ -1,6 +1,10 @@
 (function(){
   var d=document, root=d.documentElement, reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  /* ── from 27 December until the everyday site goes back up, the wording moves on to New Year ── */
+  var nowD=new Date(), mo=nowD.getUTCMonth();
+  if((mo===11&&nowD.getUTCDate()>=27)||mo===0) [].forEach.call(d.querySelectorAll('[data-ny]'),function(el){el.innerHTML=el.getAttribute('data-ny')});
+
   /* ── grand entrance: plays once per visit, any tap, key or scroll skips it ── */
   var intro=d.getElementById('intro');
   if(intro){
@@ -30,7 +34,7 @@
       else if(t<Date.UTC(y,11,25)){ target=Date.UTC(y,11,25); label='until Christmas Day'; }
       else if(t<Date.UTC(y,11,26)){ text='Merry Christmas'; }
       else { target=Date.UTC(y+1,0,1); label='until the New Year'; }
-      if(text){ cd.setAttribute('data-mode','msg'); msg.textContent=text; return; }
+      if(text){ cd.setAttribute('data-mode','msg'); msg.textContent=text==='Happy New Year'?'':text; return; }
       cd.removeAttribute('data-mode');
       var s=Math.max(0,Math.floor((target-t)/1000));
       u.d.textContent=Math.floor(s/86400); u.h.textContent=pad(Math.floor(s%86400/3600)); u.m.textContent=pad(Math.floor(s%3600/60)); u.s.textContent=pad(s%60);

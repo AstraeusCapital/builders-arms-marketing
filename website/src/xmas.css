@@ -1,4 +1,4 @@
-/* ══════════════ CHRISTMAS THEME — only shipped in the Christmas build ══════════════ */
+/* ══════════════ CHRISTMAS THEME, only shipped in the Christmas build ══════════════ */
 @font-face{font-family:"Pinyon Script";src:url("assets/fonts/pinyon-script-latin-400-normal.woff2") format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Cinzel";src:url("assets/fonts/cinzel-latin-500-normal.woff2") format("woff2");font-weight:500;font-display:swap}
 
@@ -141,9 +141,9 @@ body.scrolled .garland{opacity:0;transform:translateY(-14px)}
 .xmas .tabs-wrap{background:linear-gradient(180deg,#f9f3e3 80%,rgba(249,243,227,0))}
 .xmas .tab:hover{color:var(--claret);border-color:var(--claret)}
 .xmas .tab[aria-selected="true"]{background:linear-gradient(180deg,#951b2f,#5e0a1a);border-color:#5e0a1a;color:var(--champ);box-shadow:0 12px 26px -12px rgba(94,10,26,.7)}
-.xmas .panel.on{position:relative;padding:clamp(2.2rem,4.5vw,3.6rem) clamp(1.3rem,4.5vw,3.6rem);border-radius:6px;
+.xmas .panel.on,.xmas .finding .panel.has{position:relative;padding:clamp(2.2rem,4.5vw,3.6rem) clamp(1.3rem,4.5vw,3.6rem);border-radius:6px;
   background:CORNERS,linear-gradient(180deg,#fffef9,#fdf8ec);box-shadow:0 50px 90px -60px rgba(4,20,12,.55),0 0 0 1px rgba(201,146,26,.5)}
-.xmas .panel.on::before{content:"";position:absolute;inset:10px;border:1px solid rgba(201,146,26,.3);border-radius:3px;pointer-events:none}
+.xmas .panel.on::before,.xmas .finding .panel.has::before{content:"";position:absolute;inset:10px;border:1px solid rgba(201,146,26,.3);border-radius:3px;pointer-events:none}
 .xmas .panel-head h3,.xmas .item-name,.xmas .split h4{color:var(--pine)}
 .xmas .grill{background:linear-gradient(170deg,#0f4a32,#04170e);border-color:rgba(246,220,148,.45)}
 .xmas .request{background:linear-gradient(135deg,#7a1022,#3f0611);border-color:rgba(246,220,148,.5)}
@@ -211,6 +211,12 @@ body.scrolled .garland{opacity:0;transform:translateY(-14px)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @keyframes fadeOut{to{opacity:0;visibility:hidden}}
 
+.fh.past{opacity:.5}
+.fh.now::before{content:"";position:absolute;inset:.2rem -.6rem;background:rgba(201,146,26,.14);border-radius:8px;z-index:-1}
+.xmas .new-head h3,.xmas .dish-b b{color:var(--pine)}
+.xmas .dish{border-color:rgba(201,146,26,.45)}
+.xmas .cd-msg:empty{display:none}
+
 /* ── responsive ── */
 .garland-m,.hangers-m{display:none}
 @media (max-width:1180px){.hangers{display:none}.hangers-m{display:block}}
@@ -223,8 +229,10 @@ body.scrolled .garland{opacity:0;transform:translateY(-14px)}
   .hangers-m .hang svg{filter:drop-shadow(0 12px 14px rgba(0,0,0,.6))}
   .xmas .hero .eb-long{display:none}
   .xmas .hero h1 .script{font-size:clamp(4.2rem,19.5vw,5.6rem);line-height:1.02}
-  .xmas .hero{padding-top:calc(var(--bar-h) + var(--nav-h) + 4.6rem)}
-  .xmas .panel.on{padding-top:4.6rem;padding-bottom:4.4rem}
+  .xmas .hero{padding-top:calc(var(--bar-h) + var(--nav-h) + 3.9rem)}
+  .xmas .hero-body{padding-bottom:1.4rem}.cd{margin-top:1.4rem;gap:.6rem}
+  .wreath{gap:.6rem}.wreath div{display:grid;grid-template-columns:26px 1fr;column-gap:.95rem;padding:1.05rem 1.15rem}.wreath .icon{margin:.1rem 0 0;grid-row:1/3}
+  .xmas .panel.on,.xmas .finding .panel.has{padding-top:4.6rem;padding-bottom:4.4rem}
   .xmas .hero .eyebrow{font-size:.66rem;letter-spacing:.24em}
   .wreath{grid-template-columns:1fr}
   .cd-t{min-width:0;flex:1}.cd-tiles{width:100%}.cd-t b{font-size:1.45rem}

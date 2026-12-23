@@ -1,4 +1,4 @@
-"""Christmas-only decorations for The Builders' Arms site: garland, baubles, bows, bokeh, intro.
+"""Christmas-only decorations for The Builder's Arms site: garland, baubles, bows, bokeh, intro.
 Everything is inline SVG/CSS so it costs no extra downloads."""
 import random
 
@@ -125,8 +125,8 @@ def intro():
   <div class="intro-c">
     <div class="intro-mark"><svg class="intro-ring" viewBox="0 0 200 200"><circle cx="100" cy="100" r="96" fill="none" stroke="url(#g-gold)" stroke-width="1.6"/><circle cx="100" cy="100" r="89" fill="none" stroke="url(#g-gold)" stroke-width=".8"/></svg>
     <img src="assets/logo_b.png" alt="" width="110" height="110"></div>
-    <p class="intro-script">Merry Christmas</p>
-    <p class="intro-name">The Builders' Arms</p>
+    <p class="intro-script" data-ny="Happy New Year">Merry Christmas</p>
+    <p class="intro-name">The Builder's Arms</p>
   </div>
   <button class="intro-skip" type="button" tabindex="-1">Skip</button>
 </div>'''

@@ -43,7 +43,8 @@
   /* ── videos: nothing downloads until the tile is on screen ── */
   function arm(v){ if(v.dataset.src&&!v.src){ v.src=v.dataset.src; v.load(); } }
   var vids=$$('video[data-src]');
-  if('IntersectionObserver' in window){
+  var quiet=reduce||(navigator.connection&&navigator.connection.saveData); // covers only, no autoplay
+  if(quiet){} else if('IntersectionObserver' in window){
     var vo=new IntersectionObserver(function(es){es.forEach(function(e){var v=e.target;
       if(e.isIntersecting){arm(v);var p=v.play();if(p&&p.catch)p.catch(function(){})}
       else if(v.src){v.pause()}
@@ -63,6 +64,7 @@
   /* ── menu tabs ── */
   var tabs=$$('.tab'), panels=$$('.panel');
   function openMenu(id,scroll){
+    clearFind();
     var hit=false;
     tabs.forEach(function(t){var on=t.dataset.tab===id;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;if(on){hit=true;t.scrollIntoView({block:'nearest',inline:'center',behavior:reduce?'auto':'smooth'})}});
     if(!hit) return;
@@ -70,6 +72,24 @@
     if(scroll){var m=$('#menu');m&&m.scrollIntoView({behavior:reduce?'auto':'smooth'})}
   }
   window.openMenu=openMenu;
+
+  /* ── menu search: looks at dish names and descriptions across every section ── */
+  var menuEl=$('#menu'), find=$('#find'), findX=$('#findX'), findN=$('#findN');
+  function norm(t){return t.toLowerCase().replace(/[^a-z0-9 ]+/g,' ').replace(/\bchill?y\b|\bchilies\b|\bchil+i(es)?\b/g,'chilli').replace(/\bda+l\b/g,'dal').replace(/\bpan+[ei]+r\b/g,'paneer').replace(/\bbir[iy]+[ay]*ni\b/g,'biryani').replace(/\bnan\b/g,'naan').replace(/\bkabab/g,'kebab').replace(/\bpop+[ao]d+[ou]m|\bpap+ad[aou]m/g,'papadom').replace(/\bsheekh|\bsheek\b/g,'seekh').replace(/\s+/g,' ').trim()}
+  var rows=$$('.item,.main-row,.grill',menuEl).map(function(el){var n=$('.item-name,h4',el), ds=$('p',el), pid=el.closest('.panel').id;
+    var name=n.firstChild.textContent;
+    return {el:el,t:' '+norm(name+' '+(ds?ds.textContent:'')+' '+(el.dataset.s||'')+(pid==='m-veg'||pid==='m-vegstarters'?' veg vegetarian':'')+(pid==='m-grills'?' grills sizzler':''))}});
+  function clearFind(){if(!menuEl.classList.contains('finding')&&!find.value)return;find.value='';runFind()}
+  function runFind(){
+    var q=norm(find.value), words=q?q.split(' '):[], on=q.length>1, n=0;
+    menuEl.classList.toggle('finding',on); findX.hidden=!find.value;
+    rows.forEach(function(r){var hit=on&&words.every(function(w){return r.t.indexOf(' '+w)>-1});r.el.classList.toggle('hit',hit);if(hit)n++});
+    $$('.panel,.split > div',menuEl).forEach(function(b){b.classList.toggle('has',!!$('.hit',b))});
+    findN.textContent=!on?'':n?n+(n===1?' dish':' dishes')+' found':'Nothing on the menu matches that. Give us a call, our chefs love a special request.';
+  }
+  find.addEventListener('input',runFind);
+  find.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();find.blur()}});
+  findX.addEventListener('click',function(){clearFind();find.focus()});
   tabs.forEach(function(t,i){
     t.addEventListener('click',function(){openMenu(t.dataset.tab);
       var w=$('.tabs-wrap'), top=w.getBoundingClientRect().top; if(top<0||top>innerHeight*.6) w.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})});
@@ -88,14 +108,19 @@
   filter('all');
 
   var lb=$('#lb'), lbImg=$('#lbImg'), set=[], li=0;
-  function openLb(list,i){set=list;li=i;lbImg.src=set[li].src;lbImg.alt=set[li].alt||'';lb.classList.add('on');body.style.overflow='hidden'}
-  function closeLb(){if(lb.classList.contains('on')){lb.classList.remove('on');body.style.overflow=''}}
+  var lbFrom=null;
+  function openLb(list,i){lbFrom=d.activeElement;set=list;li=i;lbImg.src=set[li].src;lbImg.alt=set[li].alt||'';lb.classList.add('on');body.style.overflow='hidden';$('.lb .x').focus()}
+  function closeLb(){if(lb.classList.contains('on')){lb.classList.remove('on');body.style.overflow='';lbFrom&&lbFrom.focus({preventScroll:true})}}
   function nav(n){li=(li+n+set.length)%set.length;lbImg.src=set[li].src;lbImg.alt=set[li].alt||''}
   $$('[data-lb]').forEach(function(el){el.addEventListener('click',function(){
     var group=$$('[data-lb="'+el.dataset.lb+'"]').filter(function(x){return !x.hidden&&!(x.closest('.tile')&&x.closest('.tile').hidden)});
     var imgs=group.map(function(g){return $('img',g)});
     openLb(imgs,Math.max(0,group.indexOf(el)))})});
   lb.addEventListener('click',function(e){if(e.target===lb)closeLb()});
+  // swipe between photos on a phone, and keep keyboard focus inside the viewer
+  var sx=0; lb.addEventListener('touchstart',function(e){sx=e.touches[0].clientX},{passive:true});
+  lb.addEventListener('touchend',function(e){var dx=e.changedTouches[0].clientX-sx;if(Math.abs(dx)>45)nav(dx<0?1:-1)});
+  lb.addEventListener('keydown',function(e){if(e.key!=='Tab')return;var b=$$('button',lb),i=b.indexOf(d.activeElement);e.preventDefault();b[(i+(e.shiftKey?-1:1)+b.length)%b.length].focus()});
   $('.lb .x').addEventListener('click',closeLb);
   $('.lb .p').addEventListener('click',function(){nav(-1)});
   $('.lb .n').addEventListener('click',function(){nav(1)});
@@ -109,18 +134,28 @@
   }
   function fmt(m){var h=Math.floor(m/60),mm=m%60,ap=h>=12?'pm':'am';h=h%12||12;return h+(mm?':'+(mm<10?'0':'')+mm:'')+ap}
   function dayInfo(dow,key){var s=SPECIAL[key];if(s)return s;var h=HOURS[dow];return {o:h[0],c:h[1]}}
-  function nextKey(n){var t=new Date(Date.UTC(n.y,n.m-1,n.d+1));return {dow:t.getUTCDay(),key:t.getUTCFullYear()+'-'+('0'+(t.getUTCMonth()+1)).slice(-2)+'-'+('0'+t.getUTCDate()).slice(-2)}}
+  function nextKey(n){var t=new Date(Date.UTC(n.y,n.m-1,n.d+1));return {y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate(),dow:t.getUTCDay(),key:t.getUTCFullYear()+'-'+('0'+(t.getUTCMonth()+1)).slice(-2)+'-'+('0'+t.getUTCDate()).slice(-2)}}
   try{
-    var n=ukNow(), t=dayInfo(n.dow,n.key), txt, open=false, today;
-    today=t.c?fmt(t.o)+' – '+fmt(t.c):'from '+fmt(t.o);
-    if(t.note) today+=' ('+t.note+')';
+    var n=ukNow(), t=dayInfo(n.dow,n.key), nx=nextKey(n), ni=dayInfo(nx.dow,nx.key), txt, open=false, label='Open today';
+    function span(x){return x.c?fmt(x.o)+' – '+fmt(x.c):'from '+fmt(x.o)}
+    var today=span(t)+(t.note?' ('+t.note+')':'');
     if(n.mins<t.o) txt='Opens today at '+fmt(t.o)+(t.note?' · '+t.note:'');
-    else if(!t.c||n.mins<t.c){open=true;txt=t.c?'Open now · until '+fmt(t.c):'Open today from '+fmt(t.o);if(t.note)txt+=' · '+t.note}
-    else {var nx=nextKey(n),ni=dayInfo(nx.dow,nx.key);txt='Closed now · opens tomorrow at '+fmt(ni.o)}
+    // days given as "open from" have no confirmed closing time, so never claim "open now" on them
+    else if(!t.c) txt='Open today from '+fmt(t.o)+(t.note?' · '+t.note:'');
+    else if(n.mins<t.c){open=true;label='Open now';txt='Open now · until '+fmt(t.c)+(t.note?' · '+t.note:'')}
+    else {label='Closed now, open tomorrow';today=span(ni)+(ni.note?' ('+ni.note+')':'');txt='Closed now · opens tomorrow at '+fmt(ni.o)}
     $$('[data-status]').forEach(function(el){el.textContent=txt});
     $$('.dot').forEach(function(el){el.classList.toggle('open',open)});
     $$('[data-today]').forEach(function(el){el.textContent=today});
+    $$('[data-oplabel]').forEach(function(el){el.textContent=label;el.classList.toggle('open',open)});
     var row=$('.hours [data-dow="'+n.dow+'"]'); if(row) row.classList.add('today');
+    // the weekly table shows the real hours for the coming seven days, festive days included
+    var day=n, fest=false;
+    for(var i=0;i<7;i++){var sp=SPECIAL[day.key], r=$('.hours [data-dow="'+day.dow+'"]');
+      if(sp&&r){fest=true;r.lastElementChild.textContent=span(sp).replace(/^f/,'F')+(sp.note?' ('+sp.note+')':'')}
+      day=i?nextKey(day):nx; }
+    var hn=$('[data-hoursnote]'); if(hn&&fest) hn.hidden=false;
+    $$('.fh[data-date]').forEach(function(el){el.classList.toggle('past',el.dataset.date<n.key);el.classList.toggle('now',el.dataset.date===n.key)});
   }catch(e){}
 
   /* ── active nav link ── */
