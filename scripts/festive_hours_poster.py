@@ -62,4 +62,4 @@ def make(name, H, cut_top, cut_bot, y, plaque, title, wish, rows, rh, nm, dt, tm
     im.save(os.path.join(ROOT, 'output', f'builders_arms_festive_hours_{name}.jpg'), quality=96, subsampling=0)
 if __name__ == '__main__':
     make('story', 1920, 0, 15, 408, 560, (560, 158), (735, 50), 820, 112, 66, 31, 66, 130, [('36 DERRY ST, WOLVERHAMPTON', 1520, 34), ('01902 352027', 1562, 34)])
-    make('feed', 1350, 152, 134, 244, 430, (358, 128), (494, 43), 556, 92, 56, 27, 56, 140, [('36 DERRY ST, WOLVERHAMPTON  ·  01902 352027', 1128, 28)])
+    make('feed', 1350, 152, 172, 244, 430, (358, 128), (494, 43), 556, 92, 56, 27, 56, 140, [('36 DERRY ST, WOLVERHAMPTON  ·  01902 352027', 1128, 28)])
