@@ -236,8 +236,8 @@ HOURS_JS = {0: [840, 1320], 1: [960, 1320], 2: [960, 1320], 3: [960, 1320], 4: [
 FESTIVE = [
  ('Christmas Eve', 'Thursday 24 December', 'Open from 3pm', '', '2026-12-24', {'o': 900}),
  ('Christmas Day', 'Friday 25 December', '11:30am – 4pm', 'Drinks only. Kitchen closed.', '2026-12-25', {'o': 690, 'c': 960, 'note': 'drinks only, kitchen closed'}),
- ('Boxing Day', 'Saturday 26 December', 'Open from 1pm', '', '2026-12-26', {'o': 780}),
- ('Bank Holiday Monday', 'Monday 28 December', 'Open from 3pm', '', '2026-12-28', {'o': 900}),
+ ('Boxing Day', 'Saturday 26 December', 'Open from 12pm', '', '2026-12-26', {'o': 720}),
+ ('Bank Holiday Monday', 'Monday 28 December', 'Open from 2pm', '', '2026-12-28', {'o': 840}),
  ("New Year's Eve", 'Thursday 31 December', 'Open from 3pm', '', '2026-12-31', {'o': 900}),
  ("New Year's Day", 'Friday 1 January', 'Open from 2pm', '', '2027-01-01', {'o': 840}),
 ]

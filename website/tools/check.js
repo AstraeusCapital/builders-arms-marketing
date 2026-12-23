@@ -25,8 +25,8 @@ const srv = http.createServer((q, r) => { let f = path.join(root, decodeURICompo
     await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(300); await p.screenshot({path: `${shots}/${theme}-${w}.png`, fullPage: true}); await p.context().close(); };
   // [UTC time, hero tile, label, Friday row in the weekly table]
   const days = [['2026-12-23T18:30Z', '4pm – 10pm', 'Open now'], ['2026-12-24T12:00Z', 'from 3pm', 'Open today'], ['2026-12-24T18:00Z', 'from 3pm', 'Open today'],
-    ['2026-12-25T12:00Z', '11:30am – 4pm (drinks only, kitchen closed)', 'Open now', '11:30am – 4pm (drinks only, kitchen closed)'], ['2026-12-25T18:00Z', 'from 1pm', 'Closed now, open tomorrow'],
-    ['2026-12-26T14:00Z', 'from 1pm', 'Open today', 'From 2pm'], ['2026-12-27T15:00Z', '2pm – 10pm', 'Open now', 'From 2pm'], ['2026-12-28T16:00Z', 'from 3pm', 'Open today'],
+    ['2026-12-25T12:00Z', '11:30am – 4pm (drinks only, kitchen closed)', 'Open now', '11:30am – 4pm (drinks only, kitchen closed)'], ['2026-12-25T18:00Z', 'from 12pm', 'Closed now, open tomorrow'],
+    ['2026-12-26T14:00Z', 'from 12pm', 'Open today', 'From 2pm'], ['2026-12-27T15:00Z', '2pm – 10pm', 'Open now', 'From 2pm'], ['2026-12-28T16:00Z', 'from 2pm', 'Open today'],
     ['2026-12-31T20:00Z', 'from 3pm', 'Open today', 'From 2pm'], ['2027-01-01T14:30Z', 'from 2pm', 'Open today', 'From 2pm'], ['2027-01-02T15:00Z', '2pm – 10:30pm', 'Open now', '3pm – 10:30pm']];
   const day = async (theme, [at, tile, label, fri]) => { const p = await open(theme, {at});
     const got = [await text(p, '[data-today]'), await text(p, '[data-oplabel]'), await text(p, '.hours [data-dow="5"] span:last-child')];

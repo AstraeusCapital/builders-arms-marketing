@@ -33,8 +33,8 @@ Booking is by **phone or Messenger only**. There's no online booking system, no 
 |---|---|
 | Christmas Eve, Thu 24 Dec | Open from 3pm |
 | Christmas Day, Fri 25 Dec | 11:30am to 4pm. **Drinks only, kitchen closed** |
-| Boxing Day, Sat 26 Dec | Open from 1pm |
-| Bank Holiday Mon 28 Dec | Open from 3pm |
+| Boxing Day, Sat 26 Dec | Open from 12pm |
+| Bank Holiday Mon 28 Dec | Open from 2pm |
 | New Year's Eve, Thu 31 Dec | Open from 3pm |
 | New Year's Day, Fri 1 Jan | Open from 2pm |
 
@@ -373,6 +373,7 @@ The scripts in `tools/` need `pip install playwright` then `playwright install c
 - **23 Dec 2026, later:** the owner asked to "fix everything you think needs fixing and make the site much better".
   - Fixed: Lamb Chops card price, normal Friday hours showing in the hours table on Christmas Day, blurry and black video covers, phone layout clashes, name now matches the sign.
   - Added: new dishes strip, menu search, New Year wording, Google review link, upload zips, `tools/check.js`.
+- **23 Dec 2026, last change:** the owner moved Boxing Day to 12pm (was 1pm) and Bank Holiday Monday to 2pm (was 3pm).
 
 ---
 
